@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;background:#f4f7f5;font-family:Tahoma,Arial,sans-serif;color:#1d2b24;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border-radius:12px;padding:28px;">
+        <tr><td>
+          <p style="margin:0 0 4px;font-size:13px;color:#0b7a64;font-weight:bold;">ARQO V</p>
+          <h1 style="margin:0 0 16px;font-size:20px;">إعادة تعيين كلمة المرور</h1>
+          <p style="margin:0 0 20px;line-height:1.8;">تلقّينا طلبًا لإعادة تعيين كلمة مرور حسابك. اضغط الزر أدناه لاختيار كلمة مرور جديدة.</p>
+          <p style="margin:0 0 24px;"><a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#0b7a64;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold;">إعادة تعيين كلمة المرور</a></p>
+          <p style="margin:0 0 8px;font-size:13px;color:#5b6b63;line-height:1.7;">إن لم تطلب ذلك، تجاهل هذه الرسالة وستبقى كلمة مرورك كما هي.</p>
+          <p style="margin:0;font-size:12px;color:#8a9790;word-break:break-all;">إن لم يعمل الزر، انسخ هذا الرابط إلى المتصفح: {{ .ConfirmationURL }}</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

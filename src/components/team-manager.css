@@ -1,0 +1,183 @@
+/* إدارة الموظفين والصلاحيات. تستخدم متغيرات الثيم الموجودة في globals.css (فاتح وداكن). */
+
+.team-manager {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.team-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.team-section h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--foreground);
+}
+
+.team-form {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.team-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--foreground);
+  font-size: 0.92rem;
+}
+
+.team-form input,
+.team-form select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.team-form-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.team-matrix {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  min-width: 0;
+}
+
+.team-matrix-group {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  min-width: 0;
+}
+
+.team-matrix-group legend {
+  padding: 0 6px;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.team-matrix-group label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 0.9rem;
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.team-matrix-group label:has(input:disabled) {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.team-matrix-group input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--primary);
+  flex: 0 0 auto;
+}
+
+.team-member-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+  min-width: 0;
+}
+
+.team-member-card > header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.team-member-card > header > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.team-member-card .muted {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.team-member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.team-member-actions .button {
+  min-height: 40px;
+}
+
+.team-status {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.team-status-active { color: #15803d; }
+.team-status-disabled { color: #b45309; }
+.team-status-pending { color: var(--primary); }
+.team-status-expired { color: #b91c1c; }
+
+.team-invite-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.team-invite-link input {
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  direction: ltr;
+}
+
+/* الهاتف: عمود واحد وأزرار بعرض كامل، دون تمرير أفقي للصفحة. */
+@media (max-width: 640px) {
+  .team-matrix,
+  .team-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .team-member-actions .button,
+  .team-form > .button,
+  .team-invite-link .button {
+    width: 100%;
+  }
+}

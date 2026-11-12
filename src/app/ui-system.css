@@ -1,0 +1,442 @@
+/* =====================================================================
+   نظام الواجهة الموحّد ARQO V
+   يوحّد: ترويسات الصفحات، أزرار الرجوع، أشرطة البحث والفلاتر،
+   حقول النماذج، البطاقات، الجداول، حالات الفراغ والرسائل.
+   الألوان من متغيرات الثيم (فاتح/داكن). الخصائص منطقية (inline/block)
+   لتعمل مع RTL وLTR. هذا الملف يُحمَّل بعد globals.css ليطغى عليه.
+   ===================================================================== */
+
+:root {
+  --ui-radius-lg: 16px;
+  --ui-radius: 12px;
+  --ui-radius-sm: 10px;
+  --ui-field-h: 42px;
+  --ui-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 14px 30px -26px rgb(15 23 42 / 0.45);
+  --ui-tint: color-mix(in srgb, var(--primary) 7%, var(--surface));
+  --ui-focus: 0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
+/* --- ترويسات الصفحات ---------------------------------------------- */
+.sales-heading,
+.qp-page-head,
+.module-intro,
+.account-page-title,
+.quote-editor-heading {
+  margin-bottom: 20px;
+}
+
+.sales-heading h2,
+.qp-page-head h2,
+.module-intro h2,
+.quote-editor-heading h2,
+.account-page-title h1 {
+  margin: 4px 0 6px;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.sales-heading > div > p:not(.eyebrow),
+.qp-page-head > div > p.qp-sub,
+.module-intro p:not(.eyebrow) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+  max-width: 70ch;
+}
+
+p.eyebrow,
+.qp-kicker {
+  margin: 0;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+/* --- أزرار الرجوع ------------------------------------------------- */
+p.ex-back,
+.ex-back {
+  margin: 0 0 12px;
+}
+
+/* --- أشرطة البحث والفلاتر ----------------------------------------- */
+.sales-filters,
+.qp-filters,
+.product-import-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius);
+  background: var(--surface);
+  box-shadow: var(--ui-shadow);
+}
+
+.sales-filters select,
+.qp-filters select,
+.product-import-filters select,
+.sales-filters input[type="date"],
+.qp-filters input[type="date"],
+.sales-date-filter input {
+  min-height: var(--ui-field-h);
+  padding-inline: 12px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--surface-2, var(--surface));
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.sales-filters select:focus,
+.qp-filters select:focus,
+.sales-filters input:focus,
+.qp-filters input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: var(--ui-focus);
+}
+
+.qp-search,
+.quote-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--ui-field-h);
+  padding-inline: 12px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--surface-2, var(--surface));
+}
+
+.qp-search:focus-within,
+.quote-search:focus-within {
+  border-color: var(--primary);
+  box-shadow: var(--ui-focus);
+}
+
+.qp-search input,
+.quote-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.sales-filters button[type="submit"],
+.qp-filters button[type="submit"],
+.sales-filters .button,
+.qp-filters .button,
+.quote-filter-button {
+  min-height: var(--ui-field-h);
+  padding-inline: 16px;
+  border-radius: var(--ui-radius-sm);
+}
+
+/* --- حقول النماذج ------------------------------------------------- */
+.product-form label,
+.account-form label,
+.ex-form label,
+.team-form label,
+.customer-form label,
+.category-form label,
+.ex-inline-form label,
+.quote-settings-form label,
+.product-import-form label,
+.auth-form label {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.product-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+.product-form select,
+.product-form textarea,
+.account-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+.account-form select,
+.account-form textarea,
+.ex-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+.ex-form select,
+.ex-form textarea,
+.team-form input,
+.team-form select,
+.customer-form input,
+.customer-form select,
+.customer-form textarea,
+.category-form input,
+.ex-inline-form input,
+.ex-inline-form select,
+.quote-settings-form input,
+.quote-settings-form select,
+.quote-settings-form textarea,
+.product-import-form input,
+.product-import-form select,
+.auth-form input,
+.auth-form select {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: var(--ui-field-h);
+  margin-top: 6px;
+  padding: 9px 12px;
+  border: 1.5px solid color-mix(in srgb, var(--border) 85%, var(--muted));
+  border-radius: var(--ui-radius-sm);
+  background: var(--surface-2, var(--surface));
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+.product-form textarea,
+.account-form textarea,
+.ex-form textarea,
+.customer-form textarea,
+.quote-settings-form textarea {
+  min-height: 92px;
+  resize: vertical;
+}
+
+.product-form input:hover:not(:disabled),
+.product-form select:hover:not(:disabled),
+.product-form textarea:hover:not(:disabled),
+.account-form input:hover:not(:disabled),
+.ex-form input:hover:not(:disabled),
+.ex-form select:hover:not(:disabled),
+.customer-form input:hover:not(:disabled),
+.customer-form select:hover:not(:disabled),
+.team-form input:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+}
+
+.product-form input:focus,
+.product-form select:focus,
+.product-form textarea:focus,
+.account-form input:focus,
+.account-form select:focus,
+.account-form textarea:focus,
+.ex-form input:focus,
+.ex-form select:focus,
+.ex-form textarea:focus,
+.customer-form input:focus,
+.customer-form select:focus,
+.customer-form textarea:focus,
+.team-form input:focus,
+.team-form select:focus,
+.category-form input:focus,
+.ex-inline-form input:focus,
+.quote-settings-form input:focus,
+.quote-settings-form select:focus,
+.quote-settings-form textarea:focus,
+.product-import-form input:focus,
+.auth-form input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: var(--ui-focus);
+}
+
+/* --- البطاقات والألواح --------------------------------------------- */
+.quote-table-panel,
+.qp-table-card,
+.ex-panel,
+.account-card,
+.quote-stat-card,
+.customer-stat-card,
+.team-member-card {
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--ui-shadow);
+}
+
+/* --- الجداول والقوائم --------------------------------------------- */
+/* الجداول العريضة تتمرر داخل لوحتها، فلا تخرج عن الشاشة في الجوال (RTL) */
+.quote-table-panel,
+.qp-table-card,
+.ex-panel,
+.quote-table-scroll {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+table.quote-table,
+table.qp-table,
+table.sales-invoice-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+table.quote-table th,
+table.qp-table th,
+table.sales-invoice-table th,
+.qp-table-head th {
+  padding: 11px 12px;
+  background: var(--ui-tint);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: start;
+  white-space: nowrap;
+}
+
+table.quote-table td,
+table.qp-table td,
+table.sales-invoice-table td {
+  padding: 11px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 13.5px;
+  vertical-align: middle;
+  transition: background 140ms ease;
+}
+
+table.quote-table tbody tr:hover td,
+table.qp-table tbody tr:hover td,
+table.sales-invoice-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--primary) 4%, var(--surface));
+}
+
+/* --- حالات الفراغ ------------------------------------------------- */
+.quote-empty-state,
+.qp-empty,
+.ex-empty-note,
+.dash-empty,
+.customer-empty-inline,
+.assistant-empty,
+.assistant-history-empty,
+.quote-setup-message {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 28px 20px;
+  border: 1.5px dashed color-mix(in srgb, var(--primary) 30%, var(--border));
+  border-radius: var(--ui-radius-lg);
+  background: color-mix(in srgb, var(--primary) 3%, var(--surface));
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* --- رسائل الحالة: خطأ، نجاح، معلومة ------------------------------- */
+.form-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--primary);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-tint);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.form-message.error {
+  border-inline-start-color: var(--danger, #d65353);
+  background: color-mix(in srgb, var(--danger, #d65353) 9%, var(--surface));
+  color: var(--danger, #b42318);
+}
+
+.form-message.success {
+  border-inline-start-color: #1f9d6b;
+  background: color-mix(in srgb, #1f9d6b 10%, var(--surface));
+  color: #137a52;
+}
+
+/* --- الحركة ------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .sales-filters *,
+  .qp-filters *,
+  table.quote-table td,
+  table.qp-table td {
+    transition: none;
+  }
+}
+
+/* --- شاشات صغيرة --------------------------------------------------- */
+/* القائمة الجانبية على الجوال تبقى خارج الشاشة حتى تُفتح، فتمنع التمرير الجانبي.
+   overflow-x: clip لا ينشئ حاوية تمرير، فلا يؤثر على التمرير الرأسي أو position: sticky. */
+@media (max-width: 900px) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  /* قاعدة .app-sidebar الأساسية تأتي بعد قواعد الجوال في globals.css فتغلبها،
+     لذلك نعيد تثبيت الدرج هنا: مغلق خارج الشاشة، ويُفتح بإضافة drawer-open. */
+  .app-sidebar {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+    z-index: 60;
+    width: 272px;
+    height: auto;
+    flex: none;
+    transform: translateX(100%);
+    transition: transform 220ms ease;
+    box-shadow: -18px 0 40px -20px rgb(0 0 0 / 0.35);
+  }
+
+  /* في RTL تكون القائمة على اليمين فتنزلق يمينًا، وفي LTR تنزلق يسارًا. */
+  html[dir="ltr"] .app-sidebar {
+    transform: translateX(-100%);
+    box-shadow: 18px 0 40px -20px rgb(0 0 0 / 0.35);
+  }
+
+  .app-shell.drawer-open .app-sidebar {
+    transform: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .sales-heading h2,
+  .qp-page-head h2,
+  .module-intro h2,
+  .quote-editor-heading h2 {
+    font-size: 20px;
+  }
+
+  .sales-filters,
+  .qp-filters,
+  .product-import-filters {
+    padding: 8px;
+  }
+
+  .sales-filters > *,
+  .qp-filters > * {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+
+  .sales-filters .quote-search,
+  .qp-filters .qp-search {
+    flex-basis: 100%;
+  }
+}
+
+/* زر رفع الشعار: نص مقروء في الوضعين الفاتح والداكن */
+.company-logo-upload,
+label.company-logo-upload {
+  color: var(--text, inherit);
+  background: var(--surface-2, var(--surface));
+  border: 1.5px solid color-mix(in srgb, var(--primary) 30%, var(--border));
+}

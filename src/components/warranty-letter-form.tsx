@@ -1,0 +1,306 @@
+"use client";
+
+import { useState } from "react";
+import { OptionalImage } from "@/components/optional-image";
+import { saveWarrantyLetter, type WarrantyDeviceInput } from "@/app/templates/warranty-letter/actions";
+
+type Company = {
+  nameAr: string;
+  nameEn: string;
+  crAr: string;
+  taxAr: string;
+  phone: string;
+  logoUrl: string | null;
+  signatoryDefault: string;
+};
+
+type Device = WarrantyDeviceInput & { key: number };
+
+export function WarrantyLetterForm({
+  canCreate,
+  company,
+  initialDate,
+}: {
+  canCreate: boolean;
+  company: Company;
+  initialDate: string;
+}) {
+  const [customerName, setCustomerName] = useState("");
+  const [invoiceNumber, setInvoiceNumber] = useState("");
+  const [invoiceDate, setInvoiceDate] = useState(initialDate);
+  const [issueDate, setIssueDate] = useState(initialDate);
+  const [devices, setDevices] = useState<Device[]>([{ key: 1, name: "", serial: "" }]);
+  const [nextKey, setNextKey] = useState(2);
+  const [warrantyYears, setWarrantyYears] = useState("2");
+  const [maintenanceYears, setMaintenanceYears] = useState("2");
+  const [signatory, setSignatory] = useState(company.signatoryDefault);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+
+  const filledDevices = devices.filter((device) => device.name.trim() || device.serial.trim());
+  const devicesValid = filledDevices.length > 0 && filledDevices.every((device) => device.name.trim().length >= 2 && device.serial.trim());
+  const ready = customerName.trim().length >= 2 && invoiceNumber.trim() && devicesValid && signatory.trim().length >= 2;
+  const logoSrc = company.logoUrl && /^https?:\/\//.test(company.logoUrl) ? company.logoUrl : "/templates/delivery-receipt/logo.png";
+
+  function updateDevice(key: number, patch: Partial<WarrantyDeviceInput>) {
+    setDevices((current) => current.map((device) => (device.key === key ? { ...device, ...patch } : device)));
+  }
+
+  function removeDevice(key: number) {
+    setDevices((current) => (current.length > 1 ? current.filter((device) => device.key !== key) : current));
+  }
+
+  function addDevice() {
+    setDevices((current) => [...current, { key: nextKey, name: "", serial: "" }]);
+    setNextKey((value) => value + 1);
+  }
+
+  async function handleSave() {
+    setError("");
+    setPending(true);
+    const result = await saveWarrantyLetter({
+      customerName,
+      invoiceNumber,
+      invoiceDate,
+      issueDate,
+      devices: filledDevices.map(({ name, serial }) => ({ name, serial })),
+      warrantyYears,
+      maintenanceYears,
+      signatoryName: signatory,
+    });
+    setPending(false);
+    if ("error" in result) {
+      setError(result.error);
+      return;
+    }
+    setTimeout(() => window.print(), 80);
+  }
+
+  return (
+    <>
+      <div className="receipt-layout warranty-layout">
+        <section className="receipt-form-card" aria-label="بيانات خطاب الضمان">
+          <label>
+            اسم الشركة أو العميل
+            <input maxLength={180} onChange={(event) => setCustomerName(event.target.value)} required value={customerName} />
+          </label>
+          <label>
+            رقم الفاتورة
+            <input maxLength={60} onChange={(event) => setInvoiceNumber(event.target.value)} required value={invoiceNumber} />
+          </label>
+          <label>
+            تاريخ الفاتورة
+            <input onChange={(event) => setInvoiceDate(event.target.value)} required type="date" value={invoiceDate} />
+          </label>
+          <label>
+            مدة الضمان
+            <select onChange={(event) => setWarrantyYears(event.target.value)} value={warrantyYears}>
+              {Array.from({ length: 10 }, (_, index) => String(index + 1)).map((value) => (
+                <option key={value} value={value}>{yearsLabel(Number(value))}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            الصيانة الدورية تتم كل
+            <select onChange={(event) => setMaintenanceYears(event.target.value)} value={maintenanceYears}>
+              {Array.from({ length: 10 }, (_, index) => String(index + 1)).map((value) => (
+                <option key={value} value={value}>{yearsLabel(Number(value))}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            تاريخ الخطاب
+            <input onChange={(event) => setIssueDate(event.target.value)} required type="date" value={issueDate} />
+          </label>
+          <label>
+            اسم المسؤول الذي يوقّع
+            <input maxLength={120} onChange={(event) => setSignatory(event.target.value)} value={signatory} />
+          </label>
+
+          {error && <p className="assistant-error" role="alert">{error}</p>}
+          <button className="button button-primary" disabled={!canCreate || pending || !ready || !invoiceDate || !issueDate} onClick={handleSave} type="button">
+            {pending ? "جارٍ الحفظ…" : "حفظ وطباعة (PDF)"}
+          </button>
+          {!canCreate && <p className="muted">ليس لديك صلاحية إصدار المستندات.</p>}
+          {!devicesValid && <p className="muted">كل جهاز يحتاج اسمًا ورقمًا تسلسليًا.</p>}
+        </section>
+
+        <article className="warranty-sheet warranty-print-root" aria-label="معاينة خطاب الضمان">
+          <header className="delivery-letterhead">
+            <div className="delivery-brand">
+              <OptionalImage alt={company.nameAr} src={logoSrc} />
+            </div>
+            <div className="delivery-company">
+              <strong>{company.nameAr}</strong>
+              <span className="delivery-en">{company.nameEn}</span>
+            </div>
+          </header>
+          <p className="delivery-meta">
+            {[
+              company.crAr && `سجل تجاري رقم : ${company.crAr}`,
+              company.taxAr && `رقم ضريبي : ${company.taxAr}`,
+              company.phone && `جوال : ${company.phone}`,
+            ].filter(Boolean).join(" - ")}
+          </p>
+
+          <p className="warranty-date">التاريخ: {formatArabicDate(issueDate)}</p>
+
+          <div className="warranty-greeting">
+            <p><b>السادة / {customerName || "……………………"} المحترمين</b></p>
+            <p>السلام عليكم ورحمة الله وبركاته،،</p>
+          </div>
+
+          <h1 className="warranty-subject">الموضوع: خطاب ضمان لأجهزة طبية</h1>
+
+          <div className="warranty-body">
+            <p>
+              إشارةً إلى الفاتورة رقم ({invoiceNumber || "……"}) بتاريخ {formatArabicDate(invoiceDate)}، والخاصة بتوريد الأجهزة
+              الموضحة في الجدول أدناه لشركتكم، نفيدكم بأننا نقدم لكم ضمانًا شاملًا لمدة {durationPhrase(Number(warrantyYears))} على
+              الأجهزة، وذلك اعتبارًا من تاريخ التوريد.
+            </p>
+          </div>
+
+          <table className="warranty-devices-table">
+            <thead>
+              <tr>
+                <th className="col-no">م</th>
+                <th className="col-device">الجهاز</th>
+                <th className="col-serial">الرقم التسلسلي</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filledDevices.length === 0 ? (
+                <tr>
+                  <td className="col-no">1</td>
+                  <td className="col-device">……………</td>
+                  <td className="col-serial">……………</td>
+                </tr>
+              ) : (
+                filledDevices.map((device, index) => (
+                  <tr key={device.key}>
+                    <td className="col-no">{index + 1}</td>
+                    <td className="col-device">{device.name}</td>
+                    <td className="col-serial">{device.serial}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+
+          <div className="warranty-body">
+            <p>
+              ويشمل الضمان العيوب والأعطال الناتجة عن عيوب التصنيع، ولا يشمل الأضرار الناتجة عن سوء الاستخدام أو الاستخدام غير المطابق
+              لتعليمات التشغيل، كما لا يشمل الملحقات والأجزاء الاستهلاكية والاكسسوارات.
+            </p>
+            <p>
+              كما نلتزم بتقديم خدمات الصيانة اللازمة للأجهزة الطبية المباعة من قبلنا، بما في ذلك الصيانة الطارئة، وذلك وفقًا لشروط الضمان
+              وتعليمات الشركة المصنعة.
+            </p>
+            <p>
+              ونود الإشارة إلى أن الصيانة الدورية للأجهزة تتم كل {durationPhrase(Number(maintenanceYears))}، وفقًا لتعليمات وتوصيات
+              الشركة المصنعة.
+            </p>
+            <p>وتفضلوا بقبول فائق الاحترام والتقدير،،</p>
+          </div>
+
+          <footer className="warranty-signoff">
+            <div className="delivery-signoff-block">
+              <strong>{company.nameAr}</strong>
+              {company.crAr && <span>السجل التجاري: {company.crAr}</span>}
+              <span>الاسم: {signatory}</span>
+              <div className="delivery-signoff-art">
+                <OptionalImage alt="توقيع" className="delivery-signature" src="/templates/delivery-receipt/signature.png" />
+                <OptionalImage alt="" className="delivery-stamp" src="/templates/delivery-receipt/stamp.png" />
+              </div>
+            </div>
+          </footer>
+        </article>
+      </div>
+
+      <section className="warranty-devices-wrap warranty-devices-edit" aria-label="الأجهزة في الخطاب">
+        <div className="delivery-items-head">
+          <div>
+            <strong>الأجهزة</strong>
+            <span className="delivery-items-count"> {filledDevices.length} جهاز</span>
+          </div>
+          <button className="button button-primary delivery-add-item" onClick={addDevice} type="button">
+            ＋ إضافة جهاز
+          </button>
+        </div>
+
+        <div className="warranty-device-labels" aria-hidden="true">
+          <span />
+          <span>اسم الجهاز</span>
+          <span>الرقم التسلسلي</span>
+          <span />
+        </div>
+
+        {devices.map((device, index) => (
+          <div className="warranty-device-card" key={device.key}>
+            <span className="delivery-item-index">{index + 1}</span>
+            <input
+              aria-label={`اسم الجهاز ${index + 1}`}
+              maxLength={200}
+              onChange={(event) => updateDevice(device.key, { name: event.target.value })}
+              placeholder="مثال: جهاز محمول تخطيط القلب"
+              value={device.name}
+            />
+            <input
+              aria-label={`الرقم التسلسلي للجهاز ${index + 1}`}
+              maxLength={80}
+              onChange={(event) => updateDevice(device.key, { serial: event.target.value })}
+              placeholder="مثال: S12025C10559E00"
+              value={device.serial}
+            />
+            <button
+              aria-label={`حذف الجهاز ${index + 1}`}
+              className="delivery-remove-item"
+              disabled={devices.length === 1}
+              onClick={() => removeDevice(device.key)}
+              title={devices.length === 1 ? "لا يمكن حذف آخر جهاز" : "حذف هذا الجهاز"}
+              type="button"
+            >
+              حذف
+            </button>
+          </div>
+        ))}
+
+        <button className="button delivery-add-item delivery-add-bottom" onClick={addDevice} type="button">
+          ＋ إضافة جهاز آخر
+        </button>
+      </section>
+    </>
+  );
+}
+
+const arabicMonths = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+
+function formatArabicDate(value: string) {
+  const [year, month, day] = value.split("-");
+  if (!year || !month || !day) return "……………";
+  return `${day} ${arabicMonths[Number(month) - 1]} ${year} م`;
+}
+
+const arabicNumbers: Record<number, string> = {
+  3: "ثلاث",
+  4: "أربع",
+  5: "خمس",
+  6: "ست",
+  7: "سبع",
+  8: "ثماني",
+  9: "تسع",
+  10: "عشر",
+};
+
+function yearsLabel(years: number) {
+  if (years === 1) return "سنة";
+  if (years === 2) return "سنتان";
+  return `${years} سنوات`;
+}
+
+// صياغة المدة داخل النص: "لمدة سنتين"، "كل سنتين"، "لمدة ثلاث سنوات".
+function durationPhrase(years: number) {
+  if (years === 1) return "سنة";
+  if (years === 2) return "سنتين";
+  return `${arabicNumbers[years] ?? years} سنوات`;
+}

@@ -1,0 +1,43 @@
+project_id = "arqo-v-local"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "http://localhost:3124"
+additional_redirect_urls = ["http://localhost:3124/**"]
+enable_signup = true
+
+# التطبيق يشترط تأكيد البريد قبل الدخول (انظر src/app/actions.ts). يجب أن تكون مفعّلة محليًا كذلك.
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+# قوالب رسائل المصادقة بالعربية. في الإنتاج تُضبط نفس الموضوعات والنصوص من لوحة Supabase (Authentication > Email Templates)، لأن config.toml لا يُطبَّق على المشروع المستضاف.
+[auth.email.template.confirmation]
+subject = "أكّد بريدك الإلكتروني - ARQO V"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "إعادة تعيين كلمة المرور - ARQO V"
+content_path = "./supabase/templates/recovery.html"

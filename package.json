@@ -1,0 +1,42 @@
+{
+  "name": "arqo-v",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "test": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test src/lib/product-import/extraction.test.mjs src/lib/product-import/duplicates.test.mjs src/lib/product-import/file-rules.test.mjs src/lib/quotes/calculations.test.mjs src/lib/sales/import-parser.test.mjs src/lib/purchases/import-parser.test.mjs src/lib/products/validation.test.mjs src/lib/customers/import-parser.test.mjs src/lib/customers/validation.test.mjs src/lib/assistant/analytics.test.mjs src/lib/supabase/auth-errors.test.mjs src/lib/products/image-rules.test.mjs src/lib/quotes/image-rules.test.mjs src/lib/quotes/amount-words.test.mjs src/lib/quotes/status.test.mjs src/lib/products/store-import.test.mjs src/lib/quotes/validity.test.mjs src/lib/quotes/permissions.test.mjs src/lib/documents/rules.test.mjs src/lib/expenses/rules.test.mjs src/lib/assistant/agent.test.mjs scripts/load-env.test.mjs src/lib/assistant/mode.test.mjs src/lib/assistant/rows.test.mjs src/lib/team/permissions.test.mjs src/lib/team/migrations.test.mjs src/lib/team/hardening.test.mjs src/lib/catalog/permissions.test.mjs src/lib/audit/events.test.mjs src/lib/quotes/membership.test.mjs",
+    "test:local-db": "node --test tests/local/team-invitations.e2e.mjs",
+    "test:local-ui": "node --test tests/local/team-ui.e2e.mjs",
+    "test:local-import-db": "node --test tests/local/product-import-db.e2e.mjs",
+    "test:local-import-ui": "node --test tests/local/product-import-ui.e2e.mjs",
+    "test:local-expenses": "node --test tests/local/expenses.e2e.mjs"
+  },
+  "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.118.0",
+    "decimal.js": "^10.6.0",
+    "lucide-react": "^0.468.0",
+    "next": "16.4.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "read-excel-file": "^9.3.14",
+    "unpdf": "^2.1.0",
+    "write-excel-file": "^4.1.1"
+  },
+  "devDependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
+    "@tailwindcss/turbopack": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.3",
+    "pdf-lib": "^1.17.1",
+    "playwright-core": "^1.56.1",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}
