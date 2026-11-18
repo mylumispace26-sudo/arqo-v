@@ -9,9 +9,9 @@
           <p style="margin:0 0 4px;font-size:13px;color:#0b7a64;font-weight:bold;">ARQO V</p>
           <h1 style="margin:0 0 16px;font-size:20px;">أكّد بريدك الإلكتروني</h1>
           <p style="margin:0 0 20px;line-height:1.8;">شكرًا لإنشاء حسابك في ARQO V. اضغط الزر أدناه لتأكيد بريدك الإلكتروني وفتح حسابك.</p>
-          <p style="margin:0 0 24px;"><a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#0b7a64;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold;">تأكيد البريد الإلكتروني</a></p>
+          <p style="margin:0 0 24px;"><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup" style="display:inline-block;background:#0b7a64;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold;">تأكيد البريد الإلكتروني</a></p>
           <p style="margin:0 0 8px;font-size:13px;color:#5b6b63;line-height:1.7;">إن لم تنشئ هذا الحساب، تجاهل هذه الرسالة. الرابط صالح لفترة محدودة ولا يُستخدم إلا مرة واحدة.</p>
-          <p style="margin:0;font-size:12px;color:#8a9790;word-break:break-all;">إن لم يعمل الزر، انسخ هذا الرابط إلى المتصفح: {{ .ConfirmationURL }}</p>
+          <p style="margin:0;font-size:12px;color:#8a9790;word-break:break-all;">إن لم يعمل الزر، انسخ هذا الرابط إلى المتصفح: {{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup</p>
         </td></tr>
       </table>
     </td></tr>

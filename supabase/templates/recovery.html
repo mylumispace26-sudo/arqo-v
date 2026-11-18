@@ -9,9 +9,9 @@
           <p style="margin:0 0 4px;font-size:13px;color:#0b7a64;font-weight:bold;">ARQO V</p>
           <h1 style="margin:0 0 16px;font-size:20px;">إعادة تعيين كلمة المرور</h1>
           <p style="margin:0 0 20px;line-height:1.8;">تلقّينا طلبًا لإعادة تعيين كلمة مرور حسابك. اضغط الزر أدناه لاختيار كلمة مرور جديدة.</p>
-          <p style="margin:0 0 24px;"><a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#0b7a64;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold;">إعادة تعيين كلمة المرور</a></p>
+          <p style="margin:0 0 24px;"><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password" style="display:inline-block;background:#0b7a64;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold;">إعادة تعيين كلمة المرور</a></p>
           <p style="margin:0 0 8px;font-size:13px;color:#5b6b63;line-height:1.7;">إن لم تطلب ذلك، تجاهل هذه الرسالة وستبقى كلمة مرورك كما هي.</p>
-          <p style="margin:0;font-size:12px;color:#8a9790;word-break:break-all;">إن لم يعمل الزر، انسخ هذا الرابط إلى المتصفح: {{ .ConfirmationURL }}</p>
+          <p style="margin:0;font-size:12px;color:#8a9790;word-break:break-all;">إن لم يعمل الزر، انسخ هذا الرابط إلى المتصفح: {{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password</p>
         </td></tr>
       </table>
     </td></tr>

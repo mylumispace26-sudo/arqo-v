@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { recoveryRequestErrorInfo } from "@/lib/auth/recovery-links";
 
 export function PasswordRecoveryForm({
   mode,
@@ -45,17 +46,20 @@ export function PasswordRecoveryForm({
     } else {
       const email = String(formData.get("email") ?? "").trim();
       result = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+        redirectTo: `${window.location.origin}/auth/confirm?type=recovery&next=/reset-password`,
       });
     }
 
     setPending(false);
     if (result.error) {
-      setError(
-        isReset
-          ? "تعذر تحديث كلمة المرور. أعد فتح رابط الاستعادة أو اطلب رابطًا جديدًا."
-          : "تعذر إرسال رابط الاستعادة. حاول مرة أخرى.",
-      );
+      if (isReset) {
+        setError("تعذر تحديث كلمة المرور. أعد فتح رابط الاستعادة أو اطلب رابطًا جديدًا.");
+        return;
+      }
+      // نسجل الرمز والحالة فقط، دون البريد الإلكتروني أو أي رمز.
+      const info = recoveryRequestErrorInfo(result.error);
+      console.error("[recovery] resetPasswordForEmail failed", { code: info.code });
+      setError(`${info.message} (رمز الخطأ: ${info.code})`);
       return;
     }
 
