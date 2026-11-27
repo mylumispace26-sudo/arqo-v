@@ -652,6 +652,7 @@ async function persistQuoteDraft(
 
   if (saveError) return { error: quoteDatabaseError(saveError) };
   revalidatePath("/quotes");
+  revalidatePath("/products");
   revalidatePath(`/quotes/${savedQuoteId}`);
   return { quoteId: savedQuoteId, success: "تم حفظ مسودة عرض السعر." };
 }
