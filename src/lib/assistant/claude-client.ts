@@ -1,14 +1,17 @@
 // عميل Claude API من الخادم فقط. لا يُستدعى من المتصفح، ولا يُطبع المفتاح في السجلات أو الأخطاء.
 
-export const DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5";
+export const DEFAULT_CLAUDE_MODEL = "claude-haiku-4-5-20251001";
 const endpoint = "https://api.anthropic.com/v1/messages";
 const anthropicVersion = "2023-06-01";
 const requestTimeoutMs = 25_000;
 
-export type ClaudeTextBlock = { type: "text"; text: string };
+export type ClaudeTextBlock = { type: "text"; text: string; citations?: Array<{ type?: string; url?: string; title?: string }> };
+export type ClaudeImageBlock = { type: "image"; source: { type: "base64"; media_type: "image/jpeg" | "image/png" | "image/gif" | "image/webp"; data: string } };
 export type ClaudeToolUseBlock = { type: "tool_use"; id: string; name: string; input: Record<string, unknown> };
 export type ClaudeToolResultBlock = { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean };
-export type ClaudeContentBlock = ClaudeTextBlock | ClaudeToolUseBlock | ClaudeToolResultBlock;
+export type ClaudeServerToolBlock = { type: "server_tool_use"; id: string; name: string; input: Record<string, unknown> };
+export type ClaudeWebSearchResultBlock = { type: "web_search_tool_result"; tool_use_id: string; content: unknown[] };
+export type ClaudeContentBlock = ClaudeTextBlock | ClaudeImageBlock | ClaudeToolUseBlock | ClaudeToolResultBlock | ClaudeServerToolBlock | ClaudeWebSearchResultBlock;
 
 export type ClaudeMessage = { role: "user" | "assistant"; content: string | ClaudeContentBlock[] };
 
@@ -17,6 +20,7 @@ export type ClaudeTool = {
   description: string;
   input_schema: { type: "object"; properties: Record<string, unknown>; required?: string[] };
 };
+export type ClaudeServerTool = { type: "web_search_20250305"; name: "web_search"; max_uses: number };
 
 export type ClaudeResponse = {
   stop_reason: string | null;
@@ -38,7 +42,7 @@ export type ClaudeRequest = {
   model: string;
   system: string;
   messages: ClaudeMessage[];
-  tools: ClaudeTool[];
+  tools: Array<ClaudeTool | ClaudeServerTool>;
   maxTokens: number;
   fetchImpl?: typeof fetch;
 };

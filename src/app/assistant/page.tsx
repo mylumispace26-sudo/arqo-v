@@ -23,7 +23,7 @@ function safeSources(value: unknown): Message["sources"] {
     if (
       typeof item.label !== "string" ||
       typeof item.href !== "string" ||
-      !/^\/(quotes|sales|purchases|customers|products)\/[0-9a-f-]{36}$/i.test(item.href)
+      !( /^\/(quotes|sales|purchases|customers|products)\/[0-9a-f-]{36}$/i.test(item.href) || /^https:\/\/[a-z0-9.-]+(?:\/[^\s]*)?$/i.test(item.href))
     ) return [];
     return [{ label: item.label.slice(0, 180), href: item.href }];
   });
@@ -104,12 +104,13 @@ export default async function AssistantPage({
       )}
       <p className={`assistant-mode ${aiConfigured ? "is-ai" : "is-rules"}`} role="status">
         {aiConfigured
-          ? `متصل بنموذج الذكاء الاصطناعي (${aiModel}). الإجابات تستند إلى بيانات شركتك عبر أدوات قراءة فقط.`
-          : "الوضع التقليدي: المساعد يجيب بقواعد تحليل ثابتة. لتفعيل نموذج الذكاء الاصطناعي أضف ANTHROPIC_API_KEY في ملف الإعداد."}
+          ? `مساعدك متصل بنموذج الذكاء الاصطناعي (${aiModel}) للإجابة العامة واستخدام أدوات الشركة المسموحة.`
+          : "الأسئلة العامة وإنشاء عروض الأسعار تحتاج ضبط ANTHROPIC_API_KEY في إعدادات الاستضافة؛ التحليل التقليدي يظل متاحًا."
+        }
       </p>
       <p className="assistant-privacy" role="note">
-        <strong>الخصوصية:</strong> عند تفعيل نموذج الذكاء الاصطناعي تُرسل أسئلتك، والإجماليات والأعداد المجمعة اللازمة للإجابة، إلى Anthropic.
-        لا تُرسل أسماء العملاء أو الموردين، ولا أرقام الهواتف، ولا السجلات الفردية، ولا بيانات التعريف.
+        <strong>الخصوصية:</strong> تُرسل أسئلتك إلى Anthropic عند تفعيل النموذج. ولتنفيذ طلب عرض السعر تُرسل أسماء العميل والمنتجات والأسعار والكميات اللازمة للمطابقة وإنشاء المسودة.
+        تبقى بيانات الدخول والمعرّفات الداخلية وبيانات الاتصال خارج الطلب. الوصول مقيد بمؤسستك وصلاحيات حسابك.
         روابط المصادر تبقى داخل البرنامج.
       </p>
       <SmartAssistant

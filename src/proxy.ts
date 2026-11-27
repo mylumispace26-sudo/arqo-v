@@ -19,6 +19,9 @@ const protectedPaths = [
 
 export async function proxy(request: NextRequest) {
   if (!isSupabaseConfigured()) return NextResponse.next({ request });
+  if (!request.cookies.getAll().some(({ name }) => authCookiePattern.test(name))) {
+    return NextResponse.next({ request });
+  }
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
@@ -39,6 +42,14 @@ export async function proxy(request: NextRequest) {
       },
     },
   );
+  // Read the signed-in session locally first. Pages and server actions still
+  // validate the user with getUser(); this proxy only needs to refresh cookies
+  // near expiry and clear sessions whose refresh token is invalid.
+  const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+  if (session || !sessionError || sessionError.name === "AuthSessionMissingError") {
+    return response;
+  }
+
   const { error } = await supabase.auth.getUser();
   if (!error || !isInvalidRefreshTokenError(error)) return response;
 

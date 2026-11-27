@@ -34,6 +34,9 @@ export function InvoiceUploadForm({ initialKind }: { initialKind: "sales" | "pur
         </p>
       )}
       <section className="product-form-section">
+        <p className="form-message">
+          عند تفعيل الذكاء الاصطناعي، يُرسل نص الفاتورة المستخرج إلى Anthropic لتحليل الحقول. لا يُرسل ملف PDF نفسه، وتبقى النتيجة مسودة تحتاج مراجعتك.
+        </p>
         <div className="product-form-grid">
           <label className="product-field">
             <span>نوع الفاتورة</span>

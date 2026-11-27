@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { Moon, Sun } from "lucide-react";
 
 export function ThemeToggle() {
   useEffect(() => {
@@ -28,12 +29,8 @@ export function ThemeToggle() {
       onClick={toggleTheme}
       type="button"
     >
-      <span aria-hidden="true" className="theme-icon-light">
-        ☾
-      </span>
-      <span aria-hidden="true" className="theme-icon-dark">
-        ☀
-      </span>
+      <Sun aria-hidden="true" className="theme-icon-light" size={17} />
+      <Moon aria-hidden="true" className="theme-icon-dark" size={17} />
       <span>تبديل المظهر</span>
     </button>
   );

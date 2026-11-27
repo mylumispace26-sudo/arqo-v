@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { getQuoteWorkspace } from "@/lib/quotes/server";
 import { isPdfUpload, validateInvoiceReview, type InvoiceKind } from "@/lib/documents/rules";
+import { extractInvoiceDraft } from "@/lib/documents/ai-extract";
 
 const bucket = "invoice-documents";
 
@@ -146,6 +147,17 @@ export async function uploadInvoiceDocument(_previousState: DocumentState, formD
     return { error: "هذا الملف مرفوع من قبل.", duplicateId: existing[0].id };
   }
 
+  let extraction: Awaited<ReturnType<typeof extractInvoiceDraft>>;
+  try {
+    extraction = await extractInvoiceDraft(bytes, kind);
+  } catch {
+    extraction = {
+      draft: { invoice_number: null, issue_date: null, due_date: null, counterparty_name: null,
+        counterparty_tax_number: null, counterparty_commercial_registration: null, currency_code: "SAR",
+        subtotal: null, tax_total: null, grand_total: null, paid_total: "0", payment_status: null, notes: null },
+      source: "manual", extractedData: { warning: "تعذر التحليل الآلي؛ تم حفظ الملف ويمكنك إدخال البيانات يدويًا." }, warning: "تعذر التحليل الآلي؛ تم حفظ الملف ويمكنك إدخال البيانات يدويًا.",
+    };
+  }
   const id = randomUUID();
   const path = `${context.organizationId}/${id}.pdf`;
   const { error: uploadError } = await context.supabase.storage
@@ -162,12 +174,15 @@ export async function uploadInvoiceDocument(_previousState: DocumentState, formD
     file_name: file.name.slice(0, 255),
     file_size_bytes: file.size,
     file_sha256: sha256,
+    ...extraction.draft,
+    extraction_source: extraction.source,
+    extracted_data: extraction.extractedData,
     created_by: context.user.id,
   });
   if (insertError) return { error: `تعذر حفظ بيانات الملف: ${insertError.message}` };
 
   revalidatePath("/documents");
-  return { id, success: "تم رفع الملف. راجع بيانات الفاتورة ثم اعتمدها." };
+  return { id, success: extraction.warning ?? "تم تحليل الفاتورة مبدئيًا. راجع البيانات مقابل PDF ثم احفظها أو اعتمدها." };
 }
 
 // حفظ مراجعة المستخدم. الحفظ كمسودة يبقي الفاتورة قيد المراجعة؛ الاعتماد يتطلب البيانات الأساسية.
@@ -239,12 +254,59 @@ export async function saveInvoiceReview(_previousState: DocumentState, formData:
     duplicateOf = twins?.[0]?.id ?? null;
   }
 
+  if (approve) {
+    const { data: sourceDocument, error: sourceError } = await context.supabase
+      .from("invoice_documents")
+      .select("file_sha256, file_name")
+      .eq("id", id)
+      .eq("organization_id", context.organizationId)
+      .maybeSingle();
+    if (sourceError || !sourceDocument) return { error: "تعذر قراءة مرجع ملف الفاتورة قبل ترحيله." };
+
+    const grandTotal = Number(value.grand_total ?? 0);
+    const taxTotal = Number(value.tax_total ?? 0);
+    const subtotal = Number(value.subtotal ?? Math.max(0, grandTotal - taxTotal));
+    const common = {
+      source_invoice_id: `pdf-${sourceDocument.file_sha256}`,
+      invoice_number: String(value.invoice_number ?? ""),
+      source_status: "approved_pdf",
+      issue_date: String(value.issue_date ?? ""),
+      due_date: String(value.due_date ?? ""),
+      currency_code: String(value.currency_code ?? "SAR"),
+      source_subtotal: subtotal,
+      source_discount_total: 0,
+      source_taxable_total: subtotal,
+      source_tax_total: taxTotal,
+      source_grand_total: grandTotal,
+      source_paid_total: Number(value.paid_total ?? 0),
+      notes: String(value.notes ?? ""),
+      items: [],
+      payments: [],
+      attachments: [],
+      source_raw: { import_method: "pdf_ai_review", document_id: id, file_sha256: sourceDocument.file_sha256 },
+    };
+    const rpcName = value.kind === "sales" ? "import_sales_invoice_batch" : "import_purchase_invoice_batch";
+    const invoice = value.kind === "sales"
+      ? [{ ...common, customer_name: String(value.counterparty_name ?? ""), customer_tax_number: String(value.counterparty_tax_number ?? "") }]
+      : [{ ...common, supplier_name: String(value.counterparty_name ?? ""), supplier_tax_number: String(value.counterparty_tax_number ?? "") }];
+    const { data: imported, error: importError } = await context.supabase.rpc(rpcName, {
+      target_organization_id: context.organizationId,
+      target_source: "other",
+      target_file_name: String(sourceDocument.file_name).slice(0, 255),
+      invoice_data: invoice,
+    });
+    if (importError) return { error: `تعذر ترحيل الفاتورة للحسابات: ${importError.message}` };
+    const importResult = Array.isArray(imported) ? imported[0] : imported;
+    if (!importResult || importResult.failed_count > 0 || importResult.imported_count + importResult.updated_count < 1) {
+      return { error: "لم تُرحّل الفاتورة للحسابات. راجع بياناتها وحاول مجددًا." };
+    }
+  }
+
   const { data: saved, error } = await context.supabase
     .from("invoice_documents")
     .update({
       ...value,
       review_status: approve ? "approved" : "pending_review",
-      extraction_source: "manual",
       duplicate_of: duplicateOf,
       reviewed_by: context.user.id,
       approved_at: approve ? new Date().toISOString() : null,
@@ -259,5 +321,5 @@ export async function saveInvoiceReview(_previousState: DocumentState, formData:
 
   revalidatePath("/documents");
   revalidatePath(`/documents/${id}`);
-  return { id, success: approve ? "تم اعتماد الفاتورة وأرشفتها." : "تم حفظ المراجعة كمسودة." };
+  return { id, success: approve ? "تم اعتماد الفاتورة وترحيل إجماليها إلى سجل المبيعات أو المشتريات." : "تم حفظ المراجعة كمسودة." };
 }

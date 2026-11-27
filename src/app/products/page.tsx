@@ -142,6 +142,11 @@ export default async function ProductsPage({
                           <td className="sales-number">{quantityText(product.quantity)} <small>{product.unit}</small></td>
                           <td className="sales-number">{currency(product.sale_price, product.currency_code)}</td>
                           <td className="product-col-actions">
+                            {canEditProduct(data) && (
+                              <Link aria-label={`تعديل ${product.name_ar}`} className="product-row-edit" href={`/products/${product.id}/edit`}>
+                                تعديل
+                              </Link>
+                            )}
                             {canDeleteProduct(data) && (
                               <ProductDeleteButton compact productId={product.id} productName={product.name_ar} />
                             )}

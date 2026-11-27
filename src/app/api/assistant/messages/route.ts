@@ -42,10 +42,27 @@ export async function POST(request: Request) {
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "بيانات الطلب غير صالحة." }, { status: 400 });
   }
-  const payload = body as { question?: unknown; conversationId?: unknown };
+  const payload = body as { question?: unknown; conversationId?: unknown; image?: unknown };
   const question = typeof payload.question === "string" ? payload.question.trim() : "";
+  let image: import("@/lib/assistant/claude-client").ClaudeImageBlock | undefined;
+  if (payload.image !== undefined) {
+    if (!payload.image || typeof payload.image !== "object") return NextResponse.json({ error: "صيغة الصورة غير صالحة." }, { status: 400 });
+    const candidate = payload.image as { mediaType?: unknown; data?: unknown };
+    const supported = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
+    if (typeof candidate.mediaType !== "string" || !supported.includes(candidate.mediaType as typeof supported[number]) || typeof candidate.data !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(candidate.data) || candidate.data.length > 3_700_000) {
+      return NextResponse.json({ error: "ارفع صورة JPEG أو PNG أو GIF أو WebP بحجم لا يتجاوز 2.7 ميغابايت." }, { status: 400 });
+    }
+    const bytes = Buffer.from(candidate.data, "base64");
+    if (bytes.length > 2_700_000 || bytes.toString("base64") !== candidate.data) return NextResponse.json({ error: "حجم الصورة أو ترميزها غير صالح." }, { status: 400 });
+    const magicValid = candidate.mediaType === "image/jpeg" ? bytes[0] === 0xff && bytes[1] === 0xd8
+      : candidate.mediaType === "image/png" ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+      : candidate.mediaType === "image/gif" ? bytes.subarray(0, 3).toString("ascii") === "GIF"
+      : bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP";
+    if (!magicValid) return NextResponse.json({ error: "نوع الصورة لا يطابق محتواها." }, { status: 400 });
+    image = { type: "image", source: { type: "base64", media_type: candidate.mediaType as typeof supported[number], data: candidate.data } };
+  }
   const conversationId = typeof payload.conversationId === "string" ? payload.conversationId : null;
-  if (!question || question.length > 2000) {
+  if ((!question && !image) || question.length > 2000) {
     return NextResponse.json({ error: "اكتب سؤالًا لا يتجاوز 2000 حرف." }, { status: 400 });
   }
   if (conversationId && !idPattern.test(conversationId)) {
@@ -79,18 +96,26 @@ export async function POST(request: Request) {
 
   // المسار الأول: Claude مع أدوات القراءة، عند توفر المفتاح.
   let answer: AssistantAnswer | null = null;
+  let pendingActions: import("@/lib/assistant/tools").PendingAssistantAction[] = [];
   let mode: AssistantMode = "rules";
   const apiKey = (process.env.ANTHROPIC_API_KEY ?? "").trim();
   if (apiKey) {
     try {
       const ai = await answerWithClaude({
         question,
+        image,
         apiKey,
         model: resolveClaudeModel(process.env.ANTHROPIC_MODEL),
-        context: { supabase: supabase as unknown as Parameters<typeof answerWithClaude>[0]["context"]["supabase"], organizationId },
+        context: {
+          supabase: supabase as unknown as Parameters<typeof answerWithClaude>[0]["context"]["supabase"],
+          organizationId,
+          role: membership.role,
+          permissions: membership.permissions,
+        },
         deps: { call: callClaude, runTool: runAssistantTool, tools: assistantTools },
       });
       answer = { content: ai.content, sources: ai.sources };
+      pendingActions = ai.pendingActions;
       mode = "ai";
     } catch (error) {
       // لا نطبع المفتاح ولا تفاصيل الاستجابة؛ الخطأ مصنّف فقط.
@@ -107,7 +132,8 @@ export async function POST(request: Request) {
     answer = answerAssistantQuestion(question, loaded.data);
   }
 
-  const title = question.slice(0, 120);
+  const savedQuestion = image ? `${question || "تحليل صورة منتج"} [صورة مرفقة غير محفوظة]` : question;
+  const title = (question || "بحث عن منتج من صورة").slice(0, 120);
   let conversationIdValue = conversationId;
   const transientResponse = () => {
     const createdAt = new Date().toISOString();
@@ -116,10 +142,11 @@ export async function POST(request: Request) {
       persistenceAvailable: false,
       mode,
       messages: [
-        { id: randomUUID(), role: "user", content: question, sources: [], created_at: createdAt },
-        { id: randomUUID(), role: "assistant", content: answer!.content, sources: answer!.sources, created_at: createdAt, mode },
+        { id: randomUUID(), role: "user", content: savedQuestion, sources: [], created_at: createdAt },
+        { id: randomUUID(), role: "assistant", content: answer!.content, sources: answer!.sources, created_at: createdAt, mode, pendingActions },
       ],
       answer,
+      pendingActions,
     });
   };
   if (conversationIdValue) {
@@ -162,7 +189,7 @@ export async function POST(request: Request) {
 
   const { data: savedMessages, error: messageError } = await supabase
     .from("assistant_messages")
-    .insert(messageRows({ conversationId: conversationIdValue!, organizationId, userId: user.id, question, answer }))
+    .insert(messageRows({ conversationId: conversationIdValue!, organizationId, userId: user.id, question: savedQuestion, answer }))
     .select("id, role, content, sources, created_at");
   if (messageError) {
     if (isQuotesSchemaMissing(messageError)) return transientResponse();
@@ -174,8 +201,9 @@ export async function POST(request: Request) {
     persistenceAvailable: true,
     mode,
     // المصدر يُضاف لرسالة المساعد في هذه الاستجابة فقط؛ لا يُخزَّن في قاعدة البيانات.
-    messages: (savedMessages ?? []).map((message) => (message.role === "assistant" ? { ...message, mode } : message)),
+    messages: (savedMessages ?? []).map((message) => (message.role === "assistant" ? { ...message, mode, pendingActions } : message)),
     answer,
+    pendingActions,
   });
 }
 

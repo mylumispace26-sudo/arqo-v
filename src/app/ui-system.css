@@ -440,3 +440,91 @@ label.company-logo-upload {
   background: var(--surface-2, var(--surface));
   border: 1.5px solid color-mix(in srgb, var(--primary) 30%, var(--border));
 }
+
+/* صورة المنتج: الأزرار ونص التلميح لا يتداخلان */
+.product-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.product-image-actions small {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* رابط التعديل في قائمة المنتجات */
+.product-row-edit {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  margin-inline-end: 6px;
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));
+  border-radius: 999px;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.product-row-edit:hover {
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+  border-color: var(--primary);
+}
+
+/* تباين ألوان أهدأ وحالات تفاعل واضحة في مختلف أقسام النظام */
+.button-primary {
+  border-color: transparent;
+  background: var(--gradient-brand);
+  box-shadow: 0 8px 18px -12px color-mix(in srgb, var(--primary) 75%, transparent);
+}
+
+.button-primary:hover:not(:disabled),
+.dash-action.primary:hover {
+  filter: saturate(1.08) brightness(1.04);
+  box-shadow: 0 12px 24px -14px color-mix(in srgb, var(--primary) 78%, transparent);
+  transform: translateY(-1px);
+}
+
+.app-nav-link,
+.dash-action,
+.dash-metric,
+.dash-card,
+.auth-card {
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.app-nav-link.is-active {
+  box-shadow: inset -3px 0 0 var(--accent);
+}
+
+.dash-metric:hover,
+.dash-card:hover {
+  border-color: color-mix(in srgb, var(--primary) 24%, var(--border));
+  box-shadow: var(--shadow-lift);
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 72%, white);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

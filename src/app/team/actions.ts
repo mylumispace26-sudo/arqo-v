@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { getQuoteWorkspace } from "@/lib/quotes/server";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -20,6 +21,7 @@ export type TeamFormState = {
   error?: string;
   success?: string;
   inviteLink?: string;
+  emailSent?: boolean;
 };
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -105,14 +107,38 @@ export async function inviteTeamMember(
   if (error) return { error: teamErrorMessage(error) };
 
   // R7: الرابط يُبنى من عنوان الموقع المعلن فقط، لا من ترويسة الطلب.
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3124";
-  const inviteLink = new URL(`/team/accept?token=${encodeURIComponent(token)}`, siteUrl).toString();
+  const requestHeaders = await headers();
+  const requestOrigin = requestHeaders.get("origin");
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || requestOrigin || "https://admin.madmakvi.online";
+  let inviteLink: string;
+  let callbackUrl: URL;
+  try {
+    const baseUrl = new URL(siteUrl);
+    if (baseUrl.protocol !== "https:" && baseUrl.hostname !== "localhost") throw new Error("Invalid site URL");
+    inviteLink = new URL(`/team/accept?token=${encodeURIComponent(token)}`, baseUrl).toString();
+    callbackUrl = new URL("/auth/callback", baseUrl);
+    callbackUrl.searchParams.set("next", `/team/accept?token=${encodeURIComponent(token)}`);
+  } catch {
+    return { error: "تعذر تجهيز رابط الدعوة. تحقق من إعداد رابط الموقع." };
+  }
+
+  const { error: emailError } = await context.supabase.auth.signInWithOtp({
+    email,
+    options: {
+      shouldCreateUser: true,
+      emailRedirectTo: callbackUrl.toString(),
+      data: { full_name: fullName },
+    },
+  });
 
   revalidatePath("/company");
-  return {
-    success: `تم إنشاء الدعوة لـ ${email}. انسخ الرابط وأرسله له؛ يظهر الرابط مرة واحدة فقط وينتهي خلال 7 أيام.`,
-    inviteLink,
-  };
+  if (emailError) {
+    return {
+      success: `أُنشئت الدعوة، لكن تعذر إرسال رسالة التفعيل إلى ${email}. انسخ الرابط وأرسله للموظف يدويًا.`,
+      inviteLink,
+    };
+  }
+  return { success: `أُنشئت الدعوة وأُرسلت رسالة التفعيل إلى ${email}. الدعوة صالحة لمدة 7 أيام.`, emailSent: true };
 }
 
 export async function cancelTeamInvitation(

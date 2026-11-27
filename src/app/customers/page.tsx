@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { CustomerExportButton } from "@/components/customer-export-button";
 import { QuoteWorkspace } from "@/components/quote-workspace";
 import { notFound } from "next/navigation";
-import { canCreateCustomer, canViewCustomers } from "@/lib/catalog/permissions";
+import { canCreateCustomer, canEditCustomer, canViewCustomers } from "@/lib/catalog/permissions";
 import { getCustomerList } from "@/lib/customers/server";
 
 export const instant = false;
@@ -25,6 +25,7 @@ export default async function CustomersPage({
   const query = (params.q ?? "").trim().slice(0, 100);
   const data = await getCustomerList({ query, customerType, status });
   if (!canViewCustomers(data)) notFound();
+  const canEdit = canEditCustomer(data);
   const summaryObject = Object.fromEntries(data.summaries);
   const hasFilters = Boolean(query || customerType || status !== "active");
 
@@ -86,7 +87,7 @@ export default async function CustomersPage({
                     <tr>
                       <th>العميل</th><th>النوع</th><th>الهاتف</th><th>البريد الإلكتروني</th>
                       <th>الرقم الضريبي</th><th>عروض الأسعار</th><th>فواتير المبيعات</th>
-                      <th>إجمالي الفواتير</th><th>الحالة</th><th>آخر تعامل</th>
+                      <th>إجمالي الفواتير</th><th>الحالة</th><th>آخر تعامل</th>{canEdit && <th>الإجراء</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -108,6 +109,7 @@ export default async function CustomersPage({
                           ) : "—"}</td>
                           <td><span className={`quote-status ${customer.is_active ? "status-accepted" : "status-cancelled"}`}>{customer.is_active ? "نشط" : "مؤرشف"}</span></td>
                           <td>{summary?.last_interaction ? formatDate(summary.last_interaction) : "—"}</td>
+                          {canEdit && <td><Link className="button customer-row-edit" href={`/customers/${customer.id}/edit`}>تعديل</Link></td>}
                         </tr>
                       );
                     })}

@@ -170,6 +170,7 @@ export function QuoteEditor({
     })(),
   );
   const previewUrls = useRef(new Set<string>());
+  const imageInputs = useRef(new Map<string, HTMLInputElement>());
   useEffect(
     () => () => {
       for (const url of previewUrls.current) URL.revokeObjectURL(url);
@@ -240,20 +241,6 @@ export function QuoteEditor({
       "0",
     )}`;
   }, [quote, settings]);
-  function lineNeedsImage(line: QuoteLine) {
-    const productImage = products.find((product) => product.id === line.productId)?.image_url;
-    const unchangedLegacyItem = Boolean(
-      line.existingItemId &&
-        initialItems.some(
-          (item) =>
-            item.id === line.existingItemId &&
-            item.image_path === null &&
-            item.product_id === (line.productId || null),
-        ),
-    );
-    return !line.imageFile && !line.imagePath && !productImage && !unchangedLegacyItem;
-  }
-  const missingLineImage = lines.some((line) => Boolean(line.imageError) || lineNeedsImage(line));
   const baseCalculations = lines.map((line) => {
     try {
       return calculateQuoteLine(line);
@@ -373,6 +360,12 @@ export function QuoteEditor({
 
   function applyProduct(line: QuoteLine, product: Product) {
     setProductMenuKey(null);
+    if (line.imageUrl?.startsWith("blob:")) {
+      URL.revokeObjectURL(line.imageUrl);
+      previewUrls.current.delete(line.imageUrl);
+    }
+    const imageInput = imageInputs.current.get(line.key);
+    if (imageInput) imageInput.value = "";
     updateLine(line.key, {
       productId: product.id,
       productSearch: productLabel(product),
@@ -381,8 +374,11 @@ export function QuoteEditor({
       unit: product.unit || "قطعة",
       unitPrice: String(product.sale_price),
       taxRate: String(product.tax_rate ?? settings.default_tax_rate ?? 0),
+      // استبدال المنتج يبدّل صورته تلقائيًا، ولا يترك صورة يدوية من المنتج السابق.
       imagePath: null,
       imageUrl: product.image_url,
+      imageFile: null,
+      imageError: "",
     });
   }
 
@@ -716,7 +712,7 @@ export function QuoteEditor({
           <div className="quote-lines quote-lines-compact">
             <div aria-hidden="true" className="quote-line-columns">
               <span>#</span>
-              <span>الصورة <em>*</em></span>
+              <span>صورة المنتج (تُضاف تلقائيًا)</span>
               <span>المنتج / الصنف <em>*</em></span>
               <span>العدد <em>*</em></span>
               <span>سعر الإفرادي <em>*</em></span>
@@ -725,19 +721,21 @@ export function QuoteEditor({
               <span />
             </div>
             {lines.map((line, index) => {
-              const needsImage = lineNeedsImage(line);
               const taxable = Number(line.taxRate) > 0;
               const calculated = calculations[index];
               const lineLabel = line.name || `البند ${index + 1}`;
+              const selectedProduct = products.find((product) => product.id === line.productId);
               return (
                 <article
-                  className={`quote-line-row${needsImage || line.imageError ? " has-issue" : ""}`}
+                  className={`quote-line-row${line.imageError ? " has-issue" : ""}`}
                   key={line.key}
                 >
                   <span className="quote-line-index">{index + 1}</span>
                   <label
                     className={`quote-line-thumb${line.imageUrl ? " has-image" : ""}`}
-                    title={`${line.imageUrl ? "استبدال" : "إضافة"} صورة · JPG أو PNG أو WebP حتى 5 ميجابايت`}
+                    title={selectedProduct?.image_url
+                      ? "ستُضاف صورة المنتج من الكتالوج تلقائيًا. اضغط لتغييرها لصورة خاصة بهذا العرض."
+                      : `${line.imageUrl ? "استبدال" : "إضافة"} صورة · JPG أو PNG أو WebP حتى 5 ميجابايت`}
                   >
                     {line.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -750,7 +748,20 @@ export function QuoteEditor({
                       accept="image/jpeg,image/png,image/webp"
                       aria-label={`صورة البند ${index + 1}`}
                       name={`image_${line.key}`}
-                      onChange={(event) => chooseLineImage(line.key, event.target.files?.[0])}
+                      ref={(input) => {
+                        if (input) imageInputs.current.set(line.key, input);
+                        else imageInputs.current.delete(line.key);
+                      }}
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        const error = file ? quoteItemImageError(file) : null;
+                        if (error) {
+                          event.currentTarget.value = "";
+                          updateLine(line.key, { imageError: error });
+                          return;
+                        }
+                        chooseLineImage(line.key, file);
+                      }}
                       type="file"
                     />
                   </label>
@@ -831,9 +842,9 @@ export function QuoteEditor({
                     <button aria-label={`تكرار البند ${index + 1}`} onClick={() => duplicateLine(index)} title="تكرار" type="button">⧉</button>
                     <button aria-label={`حذف البند ${index + 1}`} className="is-danger" disabled={lines.length < 2} onClick={() => setLines((current) => current.filter((entry) => entry.key !== line.key))} title="حذف" type="button">×</button>
                   </span>
-                  {(line.imageError || needsImage) && (
-                    <small className="quote-line-issue" role={line.imageError ? "alert" : undefined}>
-                      {line.imageError || "أضف صورة لهذا البند لحفظ العرض."}
+                  {line.imageError && (
+                    <small className="quote-line-issue" role="alert">
+                      {line.imageError}
                     </small>
                   )}
                 </article>
@@ -873,7 +884,7 @@ export function QuoteEditor({
         <div className="quote-editor-actions">
           {!customerId && <small className="quote-inline-message">اختر العميل أولًا لتفعيل حفظ المسودة.</small>}
           <Link className="button" href="/quotes">إلغاء</Link>
-          <button className="button button-primary" disabled={!canSave || savePending || deliveryDaysInvalid || !customerId || !lines.length || missingLineImage || Boolean(calculationError) || baseCalculations.some((line) => line === null) || Boolean(expiryDate && expiryDate < issueDate)} type="submit">{savePending ? "جارٍ حفظ المسودة…" : "حفظ كمسودة"}</button>
+          <button className="button button-primary" disabled={!canSave || savePending || deliveryDaysInvalid || !customerId || !lines.length || Boolean(calculationError) || baseCalculations.some((line) => line === null) || Boolean(expiryDate && expiryDate < issueDate)} type="submit">{savePending ? "جارٍ حفظ المسودة…" : "حفظ كمسودة"}</button>
         </div>
       </form>
 

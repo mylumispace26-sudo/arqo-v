@@ -26,8 +26,7 @@ export function PasswordRecoveryForm({
     setPending(true);
 
     const formData = new FormData(event.currentTarget);
-    const supabase = createClient();
-    let result: { error: Error | null };
+    const supabase = createClient({ timeoutMs: 15_000 });
 
     if (isReset) {
       const password = String(formData.get("password") ?? "");
@@ -42,36 +41,50 @@ export function PasswordRecoveryForm({
         setError("كلمتا المرور غير متطابقتين.");
         return;
       }
-      result = await supabase.auth.updateUser({ password });
-    } else {
-      const email = String(formData.get("email") ?? "").trim();
-      result = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth/confirm?type=recovery&next=/reset-password`,
-      });
     }
 
-    setPending(false);
-    if (result.error) {
-      if (isReset) {
-        setError("تعذر تحديث كلمة المرور. أعد فتح رابط الاستعادة أو اطلب رابطًا جديدًا.");
+    try {
+      const result = isReset
+        ? await supabase.auth.updateUser({
+            password: String(formData.get("password") ?? ""),
+          })
+        : await supabase.auth.resetPasswordForEmail(
+            String(formData.get("email") ?? "").trim(),
+            {
+              redirectTo: `${window.location.origin}/auth/confirm?type=recovery&next=/reset-password`,
+            },
+          );
+
+      if (result.error) {
+        if (isReset) {
+          setError("تعذر تحديث كلمة المرور. أعد فتح رابط الاستعادة أو اطلب رابطًا جديدًا.");
+          return;
+        }
+        // نسجل الرمز والحالة فقط، دون البريد الإلكتروني أو أي رمز.
+        const info = recoveryRequestErrorInfo(result.error);
+        console.error("[recovery] resetPasswordForEmail failed", { code: info.code });
+        setError(`${info.message} (رمز الخطأ: ${info.code})`);
         return;
       }
-      // نسجل الرمز والحالة فقط، دون البريد الإلكتروني أو أي رمز.
-      const info = recoveryRequestErrorInfo(result.error);
-      console.error("[recovery] resetPasswordForEmail failed", { code: info.code });
-      setError(`${info.message} (رمز الخطأ: ${info.code})`);
-      return;
-    }
 
-    if (isReset) {
-      router.replace("/");
-      router.refresh();
-      return;
-    }
+      if (isReset) {
+        router.replace("/");
+        router.refresh();
+        return;
+      }
 
-    setMessage(
-      "إذا كان البريد مرتبطًا بحساب، فستصلك رسالة تحتوي على رابط استعادة كلمة المرور.",
-    );
+      setMessage(
+        "إذا كان البريد مرتبطًا بحساب، فستصلك رسالة تحتوي على رابط استعادة كلمة المرور.",
+      );
+    } catch {
+      setError(
+        isReset
+          ? "تعذر الاتصال بخدمة الحساب. تحقق من اتصالك وحاول مجددًا."
+          : "تعذر إرسال رابط الاستعادة الآن. تحقق من اتصالك وحاول مجددًا.",
+      );
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
@@ -91,7 +104,7 @@ export function PasswordRecoveryForm({
             ? "اختر كلمة مرور جديدة لا تقل عن 8 أحرف."
             : "أدخل بريدك الإلكتروني وسنرسل رابط الاستعادة إذا كان الحساب موجودًا."}
         </p>
-        <form className="auth-form" onSubmit={handleSubmit}>
+        <form aria-busy={pending} className="auth-form" onSubmit={handleSubmit}>
           {isReset ? (
             <>
               <label>
@@ -126,11 +139,11 @@ export function PasswordRecoveryForm({
               />
             </label>
           )}
-          {error && <p className="form-message error">{error}</p>}
-          {message && <p className="form-message success">{message}</p>}
+          {error && <p aria-live="polite" className="form-message error" role="alert">{error}</p>}
+          {message && <p aria-live="polite" className="form-message success" role="status">{message}</p>}
           <button className="button button-primary full-width" disabled={pending}>
             {pending
-              ? "جارٍ المعالجة..."
+              ? "جارٍ التحقق من الطلب..."
               : isReset
                 ? "حفظ كلمة المرور"
                 : "إرسال رابط الاستعادة"}

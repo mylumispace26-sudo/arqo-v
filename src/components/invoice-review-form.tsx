@@ -47,6 +47,19 @@ export function InvoiceReviewForm({ document, pdfUrl }: { document: InvoiceDocum
       </section>
 
       <form className="product-form invoice-review-form" onSubmit={(event) => event.preventDefault()}>
+        {!locked && (
+          <p className="form-message">
+            عند الاعتماد يُرحّل إجمالي الفاتورة والسداد إلى سجل المبيعات أو المشتريات. تفاصيل بنود المنتجات لا تُرحّل من ملف PDF في هذه المرحلة.
+          </p>
+        )}
+        {document.extraction_source === "ai" && (
+          <p className="form-message success" role="status">
+            استخرج الذكاء الاصطناعي هذه المسودة. طابق رقم الفاتورة والتواريخ والطرف الآخر والمبالغ مع ملف PDF قبل الاعتماد.
+          </p>
+        )}
+        {document.extraction_source === "manual" && typeof document.extracted_data?.warning === "string" && (
+          <p className="form-message" role="status">{document.extracted_data.warning}</p>
+        )}
         {state.error && (
           <p className="form-message error" role="alert">
             {state.error}{" "}
@@ -146,7 +159,7 @@ export function InvoiceReviewForm({ document, pdfUrl }: { document: InvoiceDocum
                 }}
                 type="button"
               >
-                {pending ? "جارٍ الحفظ…" : "اعتماد وأرشفة"}
+                {pending ? "جارٍ الترحيل…" : "اعتماد وترحيل"}
               </button>
             </div>
           </>

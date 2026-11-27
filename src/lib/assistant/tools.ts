@@ -5,6 +5,8 @@
 // ولا معرّفات، ولا روابط، ولا بيانات اتصال. روابط المصادر ترجع في "sources" داخل البرنامج فقط.
 
 import type { ClaudeTool } from "@/lib/assistant/claude-client";
+import { validateProductInput, type ProductFormInput } from "@/lib/products/validation";
+import { validateCustomerInput, type CustomerFormInput } from "@/lib/customers/validation";
 
 export type AssistantSourceLink = { label: string; href: string };
 
@@ -12,12 +14,16 @@ export type ToolContext = {
   // عميل Supabase للمستخدم الحالي (يطبّق RLS تلقائيًا).
   supabase: {
     from: (table: string) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
+    rpc: (functionName: string, args?: Record<string, unknown>) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
   };
   organizationId: string;
+  role?: string | null;
+  permissions?: readonly string[];
 };
 
 // content: يُرسل إلى Anthropic. sources: يبقى داخل البرنامج ويُعرض للمستخدم.
-export type ToolOutput = { content: string; sources: AssistantSourceLink[]; isError: boolean };
+export type PendingAssistantAction = { kind: "delete_product" | "archive_customer"; id: string; label: string };
+export type ToolOutput = { content: string; sources: AssistantSourceLink[]; isError: boolean; pendingAction?: PendingAssistantAction };
 
 export const assistantTools: ClaudeTool[] = [
   {
@@ -80,6 +86,52 @@ export const assistantTools: ClaudeTool[] = [
       },
     },
   },
+  {
+    name: "create_quote_draft",
+    description: "Create a draft sales quotation only when the user explicitly asks to create/make a quote. Resolve the requested customer and each requested product from this organization's catalog. Use catalog sale prices unless the user specifies a price. Never send, approve, or finalize the quote.",
+    input_schema: {
+      type: "object",
+      properties: {
+        customer_query: { type: "string", description: "Customer name as stated by the user" },
+        items: {
+          type: "array",
+          minItems: 1,
+          maxItems: 100,
+          items: {
+            type: "object",
+            properties: {
+              product_query: { type: "string", description: "Product name or SKU from the catalog" },
+              quantity: { type: "number", description: "Requested quantity; default to 1 only when not specified" },
+              unit_price: { type: "number", description: "Optional user-requested unit price; otherwise catalog price" },
+            },
+            required: ["product_query"],
+          },
+        },
+        title: { type: "string", description: "Optional quote title" },
+      },
+      required: ["customer_query", "items"],
+    },
+  },
+  {
+    name: "create_product",
+    description: "Create a product or service in this company's catalog when the user explicitly requests it. A name and sale price are required; do not invent a price.",
+    input_schema: { type: "object", properties: { name: { type: "string" }, sale_price: { type: "number" }, sku: { type: "string" }, description: { type: "string" }, product_type: { type: "string", enum: ["product", "service"] }, currency_code: { type: "string" } }, required: ["name", "sale_price"] },
+  },
+  {
+    name: "create_customer",
+    description: "Create a customer in this company when explicitly requested. Name is required; only use contact details supplied by the user.",
+    input_schema: { type: "object", properties: { name: { type: "string" }, customer_type: { type: "string", enum: ["individual", "business"] }, email: { type: "string" }, phone: { type: "string" }, tax_number: { type: "string" }, city: { type: "string" }, notes: { type: "string" } }, required: ["name"] },
+  },
+  {
+    name: "request_delete_product",
+    description: "Prepare a deletion request for a specific catalog product. This only stages the request; the user must confirm it in the interface before deletion.",
+    input_schema: { type: "object", properties: { product_query: { type: "string" } }, required: ["product_query"] },
+  },
+  {
+    name: "request_delete_customer",
+    description: "Prepare an archive request for one exact active customer. This stages the action only; the user must confirm it in the interface.",
+    input_schema: { type: "object", properties: { customer_query: { type: "string" } }, required: ["customer_query"] },
+  },
 ];
 
 type Row = Record<string, unknown>;
@@ -133,6 +185,126 @@ function recentSources(rows: Row[], label: (row: Row) => string, href: (row: Row
 export async function runAssistantTool(name: string, input: Record<string, unknown>, context: ToolContext): Promise<ToolOutput> {
   const { from, to } = dateFilters(input);
   const org = context.organizationId;
+
+  if (name === "create_product") {
+    if (context.role !== "owner" && !(context.permissions ?? []).includes("products.create")) return errorOutput("لا تملك صلاحية إنشاء المنتجات.");
+    const name = typeof input.name === "string" ? input.name.trim() : "";
+    const price = typeof input.sale_price === "number" && Number.isFinite(input.sale_price) ? String(input.sale_price) : "";
+    const form: ProductFormInput = { name_ar: name, sku: typeof input.sku === "string" ? input.sku : "", barcode: "", description: typeof input.description === "string" ? input.description : "", unit: "قطعة", category_id: "", product_type: input.product_type === "service" ? "service" : "product", sale_price: price, cost_price: "", currency_code: typeof input.currency_code === "string" ? input.currency_code : "SAR", default_discount_type: "fixed", default_discount_value: "0", tax_mode: "default", tax_rate: "", supplier_id: "", internal_notes: "", is_active: true };
+    const validation = validateProductInput(form);
+    if (!validation.ok) return errorOutput("اسم المنتج وسعر البيع غير صالحين؛ اطلب من المستخدم تحديد سعر صالح.");
+    const { data, error } = await context.supabase.from("products").insert({ ...validation.value, organization_id: org }).select("id").single();
+    if (error || !data) return errorOutput("تعذر إنشاء المنتج ضمن كتالوج الشركة.");
+    return ok({ created: true, name, salePrice: price, currency: form.currency_code }, [{ label: `فتح المنتج: ${name}`, href: `/products/${data.id}` }]);
+  }
+
+  if (name === "create_customer") {
+    if (context.role !== "owner" && !(context.permissions ?? []).includes("customers.create")) return errorOutput("لا تملك صلاحية إنشاء العملاء.");
+    const form: CustomerFormInput = { name: typeof input.name === "string" ? input.name : "", customer_type: input.customer_type === "individual" ? "individual" : "business", is_active: true, trade_name: "", email: typeof input.email === "string" ? input.email : "", phone: typeof input.phone === "string" ? input.phone : "", contact_person: "", website: "", country: "", city: typeof input.city === "string" ? input.city : "", address: "", tax_number: typeof input.tax_number === "string" ? input.tax_number : "", commercial_registration: "", national_address: "", notes: typeof input.notes === "string" ? input.notes : "", tags: "" };
+    const validation = validateCustomerInput(form);
+    if (!validation.ok) return errorOutput("بيانات العميل غير مكتملة أو غير صالحة.");
+    const value = validation.value;
+    const { contact_person: contactPerson, ...fields } = value;
+    const { data, error } = await context.supabase.from("customers").insert({ ...fields, contact_person: contactPerson || null, email: value.email || null, phone: value.phone || null, organization_id: org, source_system: "manual", updated_at: new Date().toISOString() }).select("id").single();
+    if (error || !data) return errorOutput("تعذر إنشاء العميل في الشركة.");
+    return ok({ created: true, customer: value.name }, [{ label: `فتح العميل: ${value.name}`, href: `/customers/${data.id}` }]);
+  }
+
+  if (name === "request_delete_product") {
+    if (context.role !== "owner" && !(context.permissions ?? []).includes("products.delete")) return errorOutput("لا تملك صلاحية حذف المنتجات.");
+    const query = typeof input.product_query === "string" ? input.product_query.trim() : "";
+    if (query.length < 2 || query.length > 180) return errorOutput("حدد اسم المنتج المراد حذفه.");
+    const { data, error } = await context.supabase.from("products").select("id, name_ar, sku").eq("organization_id", org).eq("is_active", true).eq("name_ar", query).limit(2);
+    if (error || !data?.length) return errorOutput("لم أجد منتجًا نشطًا مطابقًا للاسم.");
+    if (data.length !== 1) return errorOutput("الاسم يطابق أكثر من منتج. اطلب الاسم الدقيق قبل المتابعة.");
+    return { content: JSON.stringify({ confirmation_required: true, product: data[0].name_ar }), sources: [], isError: false, pendingAction: { kind: "delete_product", id: data[0].id, label: data[0].name_ar } };
+  }
+
+  if (name === "request_delete_customer") {
+    if (context.role !== "owner" && !(context.permissions ?? []).includes("customers.delete")) return errorOutput("لا تملك صلاحية حذف أو أرشفة العملاء.");
+    const query = typeof input.customer_query === "string" ? input.customer_query.trim() : "";
+    if (query.length < 2 || query.length > 180) return errorOutput("حدد اسم العميل المطلوب.");
+    const { data, error } = await context.supabase.from("customers").select("id, name").eq("organization_id", org).eq("is_active", true).eq("name", query).limit(2);
+    if (error || !data?.length) return errorOutput("لم أجد عميلًا نشطًا مطابقًا للاسم.");
+    if (data.length !== 1) return errorOutput("الاسم يطابق أكثر من عميل. اطلب الاسم الكامل قبل المتابعة.");
+    return { content: JSON.stringify({ confirmation_required: true, customer: data[0].name, action: "archive" }), sources: [], isError: false, pendingAction: { kind: "archive_customer", id: data[0].id, label: data[0].name } };
+  }
+
+  if (name === "create_quote_draft") {
+    if (context.role !== "owner" && !(context.permissions ?? []).includes("quotes.create")) {
+      return errorOutput("ليس لديك صلاحية إنشاء عروض الأسعار.");
+    }
+    const customerQuery = typeof input.customer_query === "string" ? input.customer_query.trim() : "";
+    const requestedItems = Array.isArray(input.items) ? input.items : [];
+    if (!customerQuery || customerQuery.length > 180 || requestedItems.length < 1 || requestedItems.length > 100) {
+      return errorOutput("حدد اسم العميل وبندًا واحدًا على الأقل لإنشاء المسودة.");
+    }
+    const [customersResult, productsResult, settingsResult] = await Promise.all([
+      context.supabase.from("customers").select("id, name, is_active").eq("organization_id", org).eq("is_active", true).limit(2000),
+      context.supabase.from("products").select("id, name_ar, name_en, sku, description, unit, sale_price, tax_rate, image_path, is_active").eq("organization_id", org).eq("is_active", true).limit(5000),
+      context.supabase.from("quote_settings").select("default_terms, default_tax_rate").eq("organization_id", org).maybeSingle(),
+    ]);
+    if (customersResult.error || productsResult.error || settingsResult.error) {
+      return errorOutput("تعذر الوصول إلى بيانات العملاء أو المنتجات أو إعدادات عروض الأسعار.");
+    }
+    const normalize = (value: string) => value.toLocaleLowerCase("ar").replace(/[ً-ٟـ]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    const customerNeedle = normalize(customerQuery);
+    const customers = (customersResult.data ?? []) as Row[];
+    const customerMatches = customers.filter((row) => normalize(String(row.name ?? "")) === customerNeedle);
+    if (customerMatches.length !== 1) {
+      const candidates = customers.filter((row) => normalize(String(row.name ?? "")).includes(customerNeedle) || customerNeedle.includes(normalize(String(row.name ?? "")))).slice(0, 8).map((row) => String(row.name));
+      return errorOutput(customerMatches.length > 1 || candidates.length ? `اسم العميل غير محدد بما يكفي. اطلب من المستخدم اختيار اسم واحد من: ${candidates.join("، ")}` : "لم أعثر على عميل بهذا الاسم ضمن العملاء النشطين؛ اطلب الاسم المسجل كما يظهر في المنصة.");
+    }
+    const products = (productsResult.data ?? []) as Row[];
+    const resolvedItems: Row[] = [];
+    for (const raw of requestedItems) {
+      if (!raw || typeof raw !== "object") return errorOutput("تعذر فهم أحد بنود العرض.");
+      const line = raw as Record<string, unknown>;
+      const needle = typeof line.product_query === "string" ? normalize(line.product_query) : "";
+      if (!needle) return errorOutput("اسم أحد المنتجات غير محدد.");
+      const matches = products.filter((row) => [row.name_ar, row.name_en, row.sku].some((value) => typeof value === "string" && normalize(value) === needle));
+      if (matches.length !== 1) {
+        const candidates = products.filter((row) => [row.name_ar, row.name_en, row.sku].some((value) => typeof value === "string" && (normalize(value).includes(needle) || needle.includes(normalize(value))))).slice(0, 8).map((row) => String(row.name_ar));
+        return errorOutput(candidates.length ? `المنتج «${String(line.product_query)}» يحتاج تحديدًا. الخيارات الأقرب: ${[...new Set(candidates)].join("، ")}` : `لم أعثر على المنتج «${String(line.product_query)}» في كتالوج الشركة.`);
+      }
+      const product = matches[0]!;
+      const quantity = typeof line.quantity === "number" && Number.isFinite(line.quantity) ? String(line.quantity) : "1";
+      const price = typeof line.unit_price === "number" && Number.isFinite(line.unit_price) ? String(line.unit_price) : String(product.sale_price ?? "0");
+      resolvedItems.push({
+        product_id: product.id,
+        name: product.name_ar,
+        description: product.description ?? "",
+        sku: product.sku ?? "",
+        unit: product.unit ?? "قطعة",
+        quantity,
+        unit_price: price,
+        discount_type: "fixed",
+        discount_value: "0",
+        tax_rate: product.tax_rate ?? settingsResult.data?.default_tax_rate ?? 0,
+        image_path: null,
+      });
+    }
+    const { data: quoteId, error } = await context.supabase.rpc("save_quote_draft_with_images", {
+      target_quote_id: null,
+      target_organization_id: org,
+      target_document_language: "ar",
+      quote_data: {
+        issue_date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date()),
+        expiry_date: null,
+        delivery_days: null,
+        customer_id: customerMatches[0]!.id,
+        title: typeof input.title === "string" ? input.title.slice(0, 180) : "عرض سعر",
+        notes: "",
+        terms: settingsResult.data?.default_terms ?? "",
+      },
+      item_data: resolvedItems,
+    });
+    if (error || !quoteId) return errorOutput("تعذر إنشاء مسودة عرض السعر. تحقق من صلاحيات إنشاء العروض وإعدادات قاعدة البيانات.");
+    const quoteResult = await context.supabase.from("quotes").select("quote_number, grand_total, currency_code").eq("organization_id", org).eq("id", quoteId).single();
+    if (quoteResult.error || !quoteResult.data) return ok({ created: true, note: "تم إنشاء مسودة عرض السعر." }, [{ label: "فتح مسودة العرض", href: `/quotes/${String(quoteId)}` }]);
+    const quote = quoteResult.data as Row;
+    return ok({ created: true, quoteNumber: quote.quote_number, total: quote.grand_total, currency: quote.currency_code, customer: customerMatches[0]!.name, items: resolvedItems.map((item) => ({ name: item.name, quantity: item.quantity, unitPrice: item.unit_price })), status: "draft" }, [{ label: `عرض ${String(quote.quote_number)}`, href: `/quotes/${String(quoteId)}` }]);
+  }
 
   if (name === "quotes_overview") {
     let query = context.supabase.from("quotes").select("id, quote_number, status, issue_date, grand_total, currency_code").eq("organization_id", org);

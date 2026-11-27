@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { assistantModeBadge, type AssistantMode } from "@/lib/assistant/mode";
 
 type Source = { label: string; href: string };
+type PendingAction = { kind: "delete_product" | "archive_customer"; id: string; label: string };
 type Message = {
   id: string;
   role: "user" | "assistant";
@@ -14,6 +15,7 @@ type Message = {
   created_at: string;
   // مصدر الإجابة كما يعيده الخادم في هذه الاستجابة. الرسائل المحفوظة القديمة لا تحمله.
   mode?: AssistantMode;
+  pendingActions?: PendingAction[];
 };
 type Conversation = { id: string; title: string; updated_at: string };
 
@@ -52,9 +54,11 @@ export function SmartAssistant({
     return lastQuestion ? isEnglishText(lastQuestion.content) : false;
   });
   const [question, setQuestion] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const pendingCounterRef = useRef(0);
 
@@ -80,7 +84,8 @@ export function SmartAssistant({
 
   async function sendQuestion(value = question) {
     const text = value.trim();
-    if (!text || pending) return;
+    if ((!text && !imageFile) || pending) return;
+    const attachedImage = imageFile;
     setEnglishUi(isEnglishText(text));
     setPending(true);
     setError("");
@@ -89,16 +94,22 @@ export function SmartAssistant({
     const temporary: Message = {
       id: `pending-${++pendingCounterRef.current}`,
       role: "user",
-      content: text,
+      content: attachedImage ? `${text || (englishUi ? "Identify this product" : "حلل هذا المنتج") } · ${attachedImage.name}` : text,
       sources: [],
       created_at: new Date().toISOString(),
     };
     setMessages((current) => [...current, temporary]);
     try {
+      const encodedImage = attachedImage ? await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error(englishUi ? "Could not read the image." : "تعذرت قراءة الصورة."));
+        reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+        reader.readAsDataURL(attachedImage);
+      }) : undefined;
       const response = await fetch("/api/assistant/messages", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question: text, conversationId }),
+        body: JSON.stringify({ question: text, conversationId, ...(attachedImage ? { image: { mediaType: attachedImage.type, data: encodedImage } } : {}) }),
       });
       const result = await response.json() as {
         error?: string;
@@ -112,6 +123,7 @@ export function SmartAssistant({
         ...current.filter((item) => item.id !== temporary.id),
         ...result.messages!,
       ]);
+      setImageFile(null);
       if (!result.persistenceAvailable) {
         setConversationId(null);
         setNotice(englishUi
@@ -140,6 +152,23 @@ export function SmartAssistant({
     } finally {
       setPending(false);
     }
+  }
+
+  async function confirmAction(action: PendingAction) {
+    if (actionBusy) return;
+    setActionBusy(action.id);
+    setError("");
+    try {
+      const response = await fetch("/api/assistant/actions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(action) });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || (englishUi ? "The action failed." : "تعذر تنفيذ الإجراء."));
+      const doneText = action.kind === "delete_product"
+        ? (englishUi ? `Deleted product: ${action.label}.` : `تم حذف المنتج: ${action.label}.`)
+        : (englishUi ? `Archived customer: ${action.label}.` : `تمت أرشفة العميل: ${action.label}.`);
+      setMessages((current) => current.map((message) => message.pendingActions?.some((item) => item.id === action.id) ? { ...message, pendingActions: [], content: `${message.content}\n${doneText}` } : message));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : (englishUi ? "The action failed." : "تعذر تنفيذ الإجراء."));
+    } finally { setActionBusy(null); }
   }
 
   return (
@@ -179,8 +208,8 @@ export function SmartAssistant({
         <div className="assistant-chat-context">
           <span className="assistant-large-icon" aria-hidden="true">✳</span>
           <div>
-            <strong>{englishUi ? "Analysis of your company data" : "تحليل خاص ببيانات شركتك"}</strong>
-            <span>{englishUi ? "Answers use saved records; nothing is changed." : "الإجابات من السجلات المحفوظة؛ لا يتم تعديلها."}</span>
+            <strong>{englishUi ? "Your business and general assistant" : "مساعدك للأعمال والأسئلة العامة"}</strong>
+            <span>{englishUi ? "Ask freely, analyze company records, or request a quote draft." : "اسأل عن أي موضوع، حلّل بيانات شركتك، أو اطلب مسودة عرض سعر."}</span>
           </div>
         </div>
         <div aria-live="polite" className={`assistant-messages${messages.length ? " has-messages" : ""}`}>
@@ -198,6 +227,13 @@ export function SmartAssistant({
                 })()}
               </div>
               <p dir="auto">{message.content}</p>
+              {message.pendingActions?.map((action) => (
+                <button className="button" disabled={actionBusy === action.id} key={action.id} onClick={() => void confirmAction(action)} type="button">
+                  {actionBusy === action.id ? (englishUi ? "Processing…" : "جارٍ التنفيذ…") : action.kind === "delete_product"
+                    ? (englishUi ? `Confirm deleting product ${action.label}` : `تأكيد حذف المنتج: ${action.label}`)
+                    : (englishUi ? `Confirm archiving customer ${action.label}` : `تأكيد أرشفة العميل: ${action.label}`)}
+                </button>
+              ))}
               {message.sources.length > 0 && (
                 <div className="assistant-sources">
                   <span>{englishUi ? "Sources" : "المصادر"}</span>
@@ -213,8 +249,8 @@ export function SmartAssistant({
               <h3>{englishUi ? "How can I help?" : "كيف أقدر أساعدك؟"}</h3>
               <p>
                 {englishUi
-                  ? "I analyze quotations, imported invoices, products, and customers from your company records."
-                  : "أحلل عروض الأسعار والفواتير المستوردة والمنتجات والعملاء من سجلات شركتك."}
+                  ? "Ask a general question, get help with your company records, or request a quotation draft."
+                  : "اسأل أي سؤال، استفسر عن بيانات شركتك، أو اطلب إنشاء مسودة عرض سعر للعميل والبنود التي تحددها."}
               </p>
               <div className="assistant-suggestions">
                 {(englishUi ? englishSuggestions : arabicSuggestions).map((item) => (
@@ -253,22 +289,39 @@ export function SmartAssistant({
               }
             }}
             placeholder={englishUi
-              ? "Ask about sales, quotations, products, or customers…"
-              : "اسأل عن مبيعاتك، عروضك، منتجاتك أو عملائك…"}
+              ? "Ask anything, or request a quote for a customer and products…"
+              : "اسأل عن أي شيء، أو اطلب عرض سعر لعميل وبنود تحددها…"}
             rows={2}
             value={question}
           />
-          <button aria-label={englishUi ? "Send question" : "إرسال السؤال"} disabled={!question.trim() || pending} type="submit">
+          <label className="assistant-image-upload" title={englishUi ? "Attach a product image (max 2.7 MB)" : "أرفق صورة منتج (بحد أقصى 2.7 ميغابايت)"}>
+            <span aria-hidden="true">＋</span>
+            <input accept="image/jpeg,image/png,image/gif,image/webp" type="file" onChange={(event) => {
+              const file = event.target.files?.[0] ?? null;
+              if (file && (!file.type.startsWith("image/") || file.size > 2_700_000)) {
+                setError(englishUi ? "Choose a JPEG, PNG, GIF, or WebP image up to 2.7 MB." : "اختر صورة JPEG أو PNG أو GIF أو WebP لا يتجاوز حجمها 2.7 ميغابايت.");
+                event.target.value = "";
+                return;
+              }
+              setError("");
+              setImageFile(file);
+            }} />
+          </label>
+          <button aria-label={englishUi ? "Send question" : "إرسال السؤال"} disabled={(!question.trim() && !imageFile) || pending} type="submit">
             ↑
           </button>
         </form>
+        {imageFile && <div className="assistant-safety-note">{englishUi ? "Image attached:" : "الصورة المرفقة:"} {imageFile.name} <button type="button" onClick={() => setImageFile(null)}>{englishUi ? "Remove" : "إزالة"}</button></div>}
         {error && <p className="assistant-error" role="alert">{error}</p>}
         {notice && <p className="assistant-safety-note" role="status">{notice}</p>}
         <p className="assistant-safety-note">
           {englishUi
-            ? "Read-only analysis. The assistant does not create documents or change your data."
-            : "المساعد للقراءة والتحليل فقط. لا ينشئ مستندًا أو يغيّر بياناتك."}
+            ? "Quote requests create a draft for your review. Product/customer creation follows your account permissions. Deletions always need your confirmation."
+            : "طلب إنشاء العرض يحفظه كمسودة لمراجعتك. إنشاء المنتجات والعملاء يخضع لصلاحيات حسابك، والحذف لا يتم إلا بعد تأكيدك."}
         </p>
+        <p className="assistant-safety-note">{englishUi
+          ? "Uploaded images are sent to Anthropic for analysis and are not stored in chat history. Live search sends the search query to the web search provider."
+          : "تُرسل الصور المرفوعة إلى Anthropic للتحليل ولا تُحفظ في سجل المحادثة. عند البحث المباشر يُرسل نص البحث إلى مزود البحث."}</p>
       </div>
     </section>
   );

@@ -43,7 +43,7 @@ export async function signInAccount(formData: FormData): Promise<FormState> {
     return { error: "أدخل كلمة المرور الصحيحة." };
   }
 
-  const supabase = await createClient();
+  const supabase = await createClient({ timeoutMs: 15_000 });
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
     password,
@@ -129,7 +129,7 @@ export async function registerAccount(
     return { error: "كلمتا المرور غير متطابقتين." };
   }
 
-  const supabase = await createClient();
+  const supabase = await createClient({ timeoutMs: 15_000 });
   const requestHeaders = await headers();
   const origin =
     requestHeaders.get("origin") ??
@@ -607,16 +607,6 @@ async function persistQuoteDraft(
         uploadedFile,
         index + 1,
       );
-      if (!imagePath && source.existingItemId) {
-        const previousItem = existingItemsById.get(source.existingItemId);
-        if (
-          !previousItem ||
-          previousItem.image_path !== null ||
-          previousItem.product_id !== (line.product?.id ?? null)
-        ) {
-          throw new Error(`أضف صورة للبند رقم ${index + 1} قبل الحفظ.`);
-        }
-      }
       return {
         existing_item_id: source.existingItemId,
         image_path: imagePath,

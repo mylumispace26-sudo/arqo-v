@@ -20,6 +20,8 @@ export type InvoiceDocumentRow = {
   outstanding_total: string | number;
   payment_status: string | null;
   notes: string | null;
+  extraction_source: "manual" | "ai";
+  extracted_data: Record<string, unknown>;
   duplicate_of: string | null;
   created_at: string;
   approved_at: string | null;
@@ -33,7 +35,7 @@ export type ArchivedInvoicePdfRow = {
 };
 
 const columns =
-  "id, kind, review_status, file_path, file_name, invoice_number, issue_date, due_date, counterparty_name, counterparty_tax_number, counterparty_commercial_registration, currency_code, subtotal, tax_total, grand_total, paid_total, outstanding_total, payment_status, notes, duplicate_of, created_at, approved_at";
+  "id, kind, review_status, file_path, file_name, invoice_number, issue_date, due_date, counterparty_name, counterparty_tax_number, counterparty_commercial_registration, currency_code, subtotal, tax_total, grand_total, paid_total, outstanding_total, payment_status, notes, extraction_source, extracted_data, duplicate_of, created_at, approved_at";
 
 export async function listArchivedInvoicePdfs(
   context: Awaited<ReturnType<typeof getQuoteWorkspace>>,

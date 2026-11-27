@@ -58,18 +58,29 @@ export function AuthForm({
     }
 
     if (isSignup) {
-      const registration = await registerAccount(formData);
-      setPending(false);
-      if (registration.error) {
-        setError(registration.error);
-        return;
+      try {
+        const registration = await registerAccount(formData);
+        if (registration.error) {
+          setError(registration.error);
+          return;
+        }
+        if (!registration.confirmationEmail) {
+          setError("تعذر بدء تأكيد البريد. حاول مرة أخرى.");
+          return;
+        }
+        setConfirmationEmail(registration.confirmationEmail);
+        setMessage(registration.success ?? "تحقق من بريدك الإلكتروني لتأكيده قبل الدخول.");
+      } catch (caught) {
+        setError(
+          getSignInErrorMessage(
+            caught instanceof Error
+              ? { message: caught.message, name: caught.name }
+              : {},
+          ),
+        );
+      } finally {
+        setPending(false);
       }
-      if (!registration.confirmationEmail) {
-        setError("تعذر بدء تأكيد البريد. حاول مرة أخرى.");
-        return;
-      }
-      setConfirmationEmail(registration.confirmationEmail);
-      setMessage(registration.success ?? "تحقق من بريدك الإلكتروني لتأكيده قبل الدخول.");
       return;
     }
 
@@ -102,19 +113,30 @@ export function AuthForm({
     setPending(true);
     setError("");
     setMessage("");
-    const { error: resendError } = await createClient().auth.resend({
-      type: "signup",
-      email: confirmationEmail,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
-      },
-    });
-    setPending(false);
-    if (resendError) {
-      setError(`تعذر إعادة إرسال رسالة التأكيد: ${resendError.message}`);
-      return;
+    try {
+      const { error: resendError } = await createClient({ timeoutMs: 15_000 }).auth.resend({
+        type: "signup",
+        email: confirmationEmail,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+      if (resendError) {
+        setError(`تعذر إعادة إرسال رسالة التأكيد: ${resendError.message}`);
+        return;
+      }
+      setMessage("تم طلب إعادة إرسال رسالة التأكيد. افحص بريدك الوارد والرسائل غير المرغوب فيها.");
+    } catch (caught) {
+      setError(
+        getSignInErrorMessage(
+          caught instanceof Error
+            ? { message: caught.message, name: caught.name }
+            : {},
+        ),
+      );
+    } finally {
+      setPending(false);
     }
-    setMessage("تم طلب إعادة إرسال رسالة التأكيد. افحص بريدك الوارد والرسائل غير المرغوب فيها.");
   }
 
   return (
@@ -134,7 +156,7 @@ export function AuthForm({
             ? "أنشئ حسابك الشخصي، ثم أضف ملف شركة واحدًا."
             : "أدخل بيانات حسابك للوصول إلى مساحة العمل."}
         </p>
-        <form className="auth-form" onSubmit={handleSubmit}>
+        <form aria-busy={pending} className="auth-form" onSubmit={handleSubmit}>
           {isSignup && (
             <label>
               الاسم الكامل
@@ -206,11 +228,11 @@ export function AuthForm({
               </label>
             </>
           )}
-          {error && <p className="form-message error">{error}</p>}
-          {message && <p className="form-message success">{message}</p>}
+          {error && <p aria-live="polite" className="form-message error" role="alert">{error}</p>}
+          {message && <p aria-live="polite" className="form-message success" role="status">{message}</p>}
           <button className="button button-primary full-width" disabled={pending}>
             {pending
-              ? "جارٍ المعالجة..."
+              ? "جارٍ التحقق من بياناتك..."
               : isSignup
                 ? "إنشاء الحساب"
                 : "دخول آمن"}
