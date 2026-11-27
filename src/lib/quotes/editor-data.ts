@@ -1,4 +1,5 @@
 import { getQuoteWorkspace, isQuotesSchemaMissing } from "@/lib/quotes/server";
+import { productImageBucket } from "@/lib/products/image-rules";
 
 export async function getQuoteEditorData(quoteId?: string) {
   const context = await getQuoteWorkspace();
@@ -70,15 +71,19 @@ export async function getQuoteEditorData(quoteId?: string) {
   ];
   const productImageUrls = new Map<string, string>();
   if (productImagePaths.length) {
-    const { data, error } = await supabase.storage
-      .from("product-images")
-      .createSignedUrls(productImagePaths, 3600);
-    if (error) {
-      throw new Error(`تعذر تحميل صور المنتجات لمحرر العروض: ${error.message}`);
-    }
-    for (const image of data ?? []) {
-      if (image.path && image.signedUrl) {
-        productImageUrls.set(image.path, image.signedUrl);
+    for (const bucket of ["product-images", "quote-item-images"] as const) {
+      const bucketPaths = productImagePaths.filter((path) => productImageBucket(path) === bucket);
+      if (!bucketPaths.length) continue;
+      const { data, error } = await supabase.storage
+        .from(bucket)
+        .createSignedUrls(bucketPaths, 3600);
+      if (error) {
+        throw new Error(`تعذر تحميل صور المنتجات لمحرر العروض: ${error.message}`);
+      }
+      for (const image of data ?? []) {
+        if (image.path && image.signedUrl) {
+          productImageUrls.set(image.path, image.signedUrl);
+        }
       }
     }
   }

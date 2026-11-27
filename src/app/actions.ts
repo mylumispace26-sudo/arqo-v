@@ -18,6 +18,7 @@ import {
   quoteItemImageError,
   quoteItemImageExtension,
 } from "@/lib/quotes/image-rules";
+import { productImageBucket } from "@/lib/products/image-rules";
 
 export type FormState = {
   error?: string;
@@ -596,7 +597,7 @@ async function persistQuoteDraft(
         )) {
           throw new Error(`مسار صورة المنتج في البند رقم ${index + 1} غير صالح.`);
         }
-        sourceBucket = "product-images";
+        sourceBucket = productImageBucket(line.product.image_path);
         sourcePath = line.product.image_path;
       }
       const imagePath = await copyQuoteItemImage(

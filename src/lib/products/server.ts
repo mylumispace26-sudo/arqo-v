@@ -1,4 +1,5 @@
 import { getQuoteWorkspace, isQuotesSchemaMissing } from "@/lib/quotes/server";
+import { productImageBucket } from "@/lib/products/image-rules";
 
 export type ProductRow = {
   id: string;
@@ -251,7 +252,7 @@ type WorkspaceSupabase = Awaited<ReturnType<typeof getQuoteWorkspace>>["supabase
 export async function signedImageUrl(supabase: WorkspaceSupabase, path: string | null) {
   if (!path) return null;
   const { data, error } = await supabase.storage
-    .from("product-images")
+    .from(productImageBucket(path))
     .createSignedUrl(path, 3600);
   return error ? null : data.signedUrl;
 }
@@ -260,11 +261,15 @@ export async function signedImageUrl(supabase: WorkspaceSupabase, path: string |
 export async function signedImageUrls(supabase: WorkspaceSupabase, paths: (string | null)[]) {
   const unique = [...new Set(paths.filter((path): path is string => Boolean(path)))];
   if (!unique.length) return {} as Record<string, string>;
-  const { data, error } = await supabase.storage.from("product-images").createSignedUrls(unique, 3600);
-  if (error || !data) return {} as Record<string, string>;
   const urls: Record<string, string> = {};
-  for (const item of data) {
-    if (item.path && item.signedUrl && !item.error) urls[item.path] = item.signedUrl;
+  for (const bucket of ["product-images", "quote-item-images"] as const) {
+    const bucketPaths = unique.filter((path) => productImageBucket(path) === bucket);
+    if (!bucketPaths.length) continue;
+    const { data, error } = await supabase.storage.from(bucket).createSignedUrls(bucketPaths, 3600);
+    if (error || !data) continue;
+    for (const item of data) {
+      if (item.path && item.signedUrl && !item.error) urls[item.path] = item.signedUrl;
+    }
   }
   return urls;
 }

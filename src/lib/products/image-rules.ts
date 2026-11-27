@@ -11,6 +11,10 @@ const extensionByType: Record<string, string> = {
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export function productImageBucket(path: string): "product-images" | "quote-item-images" {
+  return path.split("/")[1] === "items" ? "quote-item-images" : "product-images";
+}
+
 export function validateProductImage(file: { type: string; size: number }) {
   if (!extensionByType[file.type]) {
     return "نوع الصورة غير مدعوم. استخدم JPG أو PNG أو WebP.";

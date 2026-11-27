@@ -9246,7 +9246,7 @@ body:has(.app-shell) > .theme-toggle {
 
   @page quote-document {
     size: A4;
-    margin: 12mm;
+    margin: 0;
   }
 
   .app-content > .qp-document {
@@ -9254,7 +9254,7 @@ body:has(.app-shell) > .theme-toggle {
     width: 100% !important;
     max-width: none !important;
     margin: 0 !important;
-    padding: 0 !important;
+    padding: 12mm !important;
     border: 0 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
