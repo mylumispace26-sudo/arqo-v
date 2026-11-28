@@ -592,9 +592,8 @@ async function persistQuoteDraft(
         sourceBucket = "quote-item-images";
         sourcePath = source.imagePath;
       } else if (line.product?.image_path) {
-        if (!line.product.image_path.startsWith(
-          `${membership.organization_id}/${line.product.id}/`,
-        )) {
+        // الحد الفعلي للعزل هو بادئة الشركة؛ المسارات القديمة قد تحوي مجلد products/ بين الشركة والمنتج.
+        if (!line.product.image_path.startsWith(`${membership.organization_id}/`)) {
           throw new Error(`مسار صورة المنتج في البند رقم ${index + 1} غير صالح.`);
         }
         sourceBucket = productImageBucket(line.product.image_path);
