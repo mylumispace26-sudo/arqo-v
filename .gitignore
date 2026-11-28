@@ -58,3 +58,6 @@ next-env.d.ts
 /public/templates/**/stamp.png
 /public/templates/**/signature.png
 /public/templates/delivery-receipt/logo.png
+
+.vercel
+.env*
