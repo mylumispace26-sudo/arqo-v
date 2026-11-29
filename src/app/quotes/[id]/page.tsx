@@ -80,10 +80,13 @@ const englishStatusLabels = quoteStatusLabelsEn;
 
 export default async function QuoteDetailsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ skipped?: string }>;
 }) {
   const { id } = await params;
+  const skippedImages = ((await searchParams).skipped ?? "").split("|").filter(Boolean);
   if (!isUuid(id)) notFound();
   const context = await getQuoteWorkspace();
   const { data: quote, error: quoteError } = await context.supabase
@@ -271,6 +274,11 @@ export default async function QuoteDetailsPage({
 
       {document.archived_at && (
         <p className="form-message" role="status">مؤرشف: {document.archive_reason}</p>
+      )}
+      {skippedImages.length > 0 && (
+        <p className="form-message" role="status">
+          صور هذه المنتجات غير متاحة وتم حفظ بنودها بدون صورة: {skippedImages.join("، ")}. أعد رفع الصورة من صفحة المنتج ثم عدّل العرض لإضافتها.
+        </p>
       )}
       <article className="qp-document" dir={isEnglish ? "ltr" : "rtl"} style={documentStyle}>
         <header className="qp-letterhead">
