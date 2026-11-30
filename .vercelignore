@@ -13,7 +13,4 @@ supabase/.branches
 *.tsbuildinfo
 next-env.d.ts
 
-# Company stamps, signatures and logos: local only, not part of the shared code.
-public/templates/**/stamp.png
-public/templates/**/signature.png
-public/templates/delivery-receipt/logo.png
+# ملاحظة: أختام وتوقيعات وشعار النماذج (public/templates) تُرفع مع النشر لأن النماذج تعرضها.
