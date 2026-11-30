@@ -240,7 +240,7 @@ export function DeliveryReceiptForm({
                   aria-label={`كمية البند ${index + 1}`}
                   className="delivery-qty-input"
                   inputMode="decimal"
-                  onChange={(event) => updateItem(item.key, { quantity: event.target.value.replace(/[^d.]/g, "") })}
+                  onChange={(event) => updateItem(item.key, { quantity: event.target.value.replace(/[^\d.]/g, "") })}
                   value={item.quantity}
                 />
                 <input
