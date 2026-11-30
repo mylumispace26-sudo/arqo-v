@@ -9281,6 +9281,15 @@ body:has(.app-shell) > .theme-toggle {
     font-size: 9pt;
   }
 
+  /* الجدول بتخطيط ثابت: العرض يُحسب من صف الرأس، لذا نحدد عمود المنتج والصورة صراحة */
+  .qp-document .qp-items th.qp-col-product {
+    width: 38% !important;
+  }
+
+  .qp-document .qp-items th.qp-col-image {
+    width: 12% !important;
+  }
+
   .qp-document .qp-items th,
   .qp-document .qp-items td {
     padding: 4px 5px !important;
