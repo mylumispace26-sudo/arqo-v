@@ -6253,6 +6253,7 @@ html[data-theme="dark"] .assistant-sources a {
   width: 100%;
   border-collapse: collapse;
   font-size: 11px;
+  table-layout: fixed;
 }
 
 .qp-items th {
@@ -6293,7 +6294,15 @@ html[data-theme="dark"] .assistant-sources a {
 
 /* اسم المنتج والوصف يحتاجان عرضًا كافيًا وخطًا واضحًا */
 .qp-col-product {
-  width: 34%;
+  width: 36%;
+}
+
+.qp-col-qty {
+  width: 9%;
+}
+
+.qp-col-price {
+  width: 13%;
 }
 
 .qp-items td:nth-child(2) strong {
@@ -8979,7 +8988,7 @@ body:has(.app-shell) > .theme-toggle {
 }
 
 .qp-col-image {
-  width: 19%;
+  width: 11%;
 }
 
 .qp-items td.qp-col-image {
@@ -9283,11 +9292,11 @@ body:has(.app-shell) > .theme-toggle {
 
   /* الجدول بتخطيط ثابت: العرض يُحسب من صف الرأس، لذا نحدد عمود المنتج والصورة صراحة */
   .qp-document .qp-items th.qp-col-product {
-    width: 38% !important;
+    width: 36% !important;
   }
 
   .qp-document .qp-items th.qp-col-image {
-    width: 12% !important;
+    width: 11% !important;
   }
 
   .qp-document .qp-items th,
