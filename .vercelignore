@@ -1,0 +1,19 @@
+# Files that must never be uploaded to Vercel (mirrors .gitignore plus local-only data).
+.env
+.env.*
+!.env.example
+.vercel
+.next
+node_modules
+scratchpad
+supabase/.temp
+supabase/.branches
+*.log
+*.zip
+*.tsbuildinfo
+next-env.d.ts
+
+# Company stamps, signatures and logos: local only, not part of the shared code.
+public/templates/**/stamp.png
+public/templates/**/signature.png
+public/templates/delivery-receipt/logo.png
