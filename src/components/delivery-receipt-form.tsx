@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { OptionalImage } from "@/components/optional-image";
 import { saveDeliveryReceipt, type DeliveryItemInput } from "@/app/templates/delivery-receipt/actions";
+import { printTemplateFrame } from "@/lib/templates/print-frame";
 
 type Company = {
   nameAr: string;
@@ -74,7 +75,7 @@ export function DeliveryReceiptForm({
       setError(result.error);
       return;
     }
-    setTimeout(() => window.print(), 80);
+    setTimeout(() => printTemplateFrame(".delivery-print-root"), 80);
   }
 
   return (

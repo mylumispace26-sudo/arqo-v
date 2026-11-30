@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { OptionalImage } from "@/components/optional-image";
 import { saveWarrantyLetter, type WarrantyDeviceInput } from "@/app/templates/warranty-letter/actions";
+import { printTemplateFrame } from "@/lib/templates/print-frame";
 
 type Company = {
   nameAr: string;
@@ -73,7 +74,7 @@ export function WarrantyLetterForm({
       setError(result.error);
       return;
     }
-    setTimeout(() => window.print(), 80);
+    setTimeout(() => printTemplateFrame(".warranty-print-root"), 80);
   }
 
   return (

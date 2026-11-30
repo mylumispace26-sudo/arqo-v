@@ -4,6 +4,7 @@ import { useState } from "react";
 import { OptionalImage } from "@/components/optional-image";
 import { saveReceiptVoucher } from "@/app/templates/receipt-voucher/actions";
 import { amountInWords } from "@/lib/quotes/amount-words";
+import { printTemplateFrame } from "@/lib/templates/print-frame";
 
 type Company = {
   nameAr: string;
@@ -50,7 +51,7 @@ export function ReceiptVoucherForm({
       return;
     }
     setSavedNumber(result.number);
-    setTimeout(() => window.print(), 80);
+    setTimeout(() => printTemplateFrame(".receipt-print-area"), 80);
   }
 
   return (
