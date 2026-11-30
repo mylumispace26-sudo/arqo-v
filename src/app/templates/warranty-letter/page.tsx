@@ -32,7 +32,8 @@ export default async function WarrantyLetterPage() {
     taxAr: lh.tax_ar || organization?.tax_number || "",
     phone: lh.phone || organization?.contact_phone || "",
     logoUrl: settings?.logo_url ?? null,
-    signatoryDefault: context.displayName,
+    // لا نعرض بريد الحساب كاسم موقّع داخل الخطاب؛ إن لم يوجد اسم للمستخدم يُترك الحقل فارغًا ليُكتب.
+    signatoryDefault: context.displayName.includes("@") ? "" : context.displayName,
   };
   const today = new Date().toISOString().slice(0, 10);
 

@@ -32,7 +32,7 @@ export default async function DeliveryReceiptPage() {
     taxAr: lh.tax_ar || organization?.tax_number || "",
     phone: lh.phone || organization?.contact_phone || "",
     logoUrl: settings?.logo_url ?? null,
-    signatoryDefault: context.displayName,
+    signatoryDefault: context.displayName.includes("@") ? "" : context.displayName,
   };
   const today = new Date().toISOString().slice(0, 10);
 
