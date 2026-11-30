@@ -6435,7 +6435,8 @@ html[data-theme="dark"] .assistant-sources a {
   }
 }
 
-@media (max-width: 700px) {
+/* مقيّدة بالشاشة: الطباعة/حفظ PDF من الهاتف لا تستخدم تخطيط الجوال، لتبقى الوثيقة كما من الكمبيوتر */
+@media screen and (max-width: 700px) {
   .qp-letterhead,
   .qp-meta,
   .qp-summary,
@@ -9128,7 +9129,7 @@ body:has(.app-shell) > .theme-toggle {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 700px) {
+@media screen and (max-width: 700px) {
   .qp-document .qp-meta {
     grid-template-columns: 1fr;
   }
@@ -9282,6 +9283,19 @@ body:has(.app-shell) > .theme-toggle {
     border-radius: 0 !important;
     box-shadow: none !important;
     background: #fff !important;
+  }
+
+  /* عرض ورقة A4 ثابت في الطباعة، فلا تتأثر الوثيقة بعرض شاشة الهاتف عند حفظها كـ PDF */
+  html,
+  body {
+    width: 210mm !important;
+    min-width: 0 !important;
+  }
+
+  .qp-document {
+    width: 190mm !important;
+    max-width: none !important;
+    margin-inline: auto !important;
   }
 
   .qp-document .qp-items {
