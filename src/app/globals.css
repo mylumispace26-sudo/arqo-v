@@ -10083,8 +10083,9 @@ body:has(.app-shell) > .theme-toggle {
 
   .delivery-print-root {
     display: block !important;
-    width: 100% !important;
-    margin: 0 !important;
+    width: 186mm !important;
+    max-width: 186mm !important;
+    margin: 0 auto !important;
     padding: 0 !important;
     border: 0 !important;
     border-radius: 0 !important;
@@ -10567,10 +10568,19 @@ body:has(.app-shell) > .theme-toggle {
     background: #ffffff !important;
   }
 
+  /* عرض ثابت داخل هوامش A4 (210mm ناقص 12mm من كل جانب) حتى لا يُقص الخطاب من اليسار في المتصفحات */
+  html,
+  body {
+    width: 210mm !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+  }
+
   .warranty-print-root {
     display: block !important;
-    width: 100% !important;
-    margin: 0 !important;
+    width: 186mm !important;
+    max-width: 186mm !important;
+    margin: 0 auto !important;
     padding: 0 !important;
     border: 0 !important;
     border-radius: 0 !important;
