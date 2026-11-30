@@ -23,6 +23,7 @@ import { productImageBucket } from "@/lib/products/image-rules";
 export type FormState = {
   error?: string;
   success?: string;
+  skippedImages?: string[];
   customerId?: string;
   customer?: { id: string; name: string; email: string; phone: string };
   quoteId?: string;
@@ -526,6 +527,7 @@ async function persistQuoteDraft(
   }
 
   let items: Record<string, string | number | null>[];
+  const skippedProductImages: string[] = [];
   let totals: ReturnType<typeof calculateQuoteWithDiscount>["totals"];
   try {
     const preparedLines = draft.lines.map((line, index) => {
@@ -592,22 +594,41 @@ async function persistQuoteDraft(
         sourceBucket = "quote-item-images";
         sourcePath = source.imagePath;
       } else if (line.product?.image_path) {
-        if (!line.product.image_path.startsWith(
-          `${membership.organization_id}/${line.product.id}/`,
-        )) {
-          throw new Error(`مسار صورة المنتج في البند رقم ${index + 1} غير صالح.`);
+        // صورة المنتج من الكتالوج اختيارية: إن كان مسارها غير صالح أو الملف مفقودًا
+        // نحفظ البند بدون صورة ونخبر المستخدم، بدل أن نمنع حفظ العرض كله.
+        // الحد الفعلي للعزل هو بادئة الشركة؛ المسارات القديمة قد تحوي مجلد products/.
+        if (line.product.image_path.startsWith(`${membership.organization_id}/`)) {
+          sourceBucket = productImageBucket(line.product.image_path);
+          sourcePath = line.product.image_path;
+        } else {
+          skippedProductImages.push(line.product.name_ar ?? line.itemName);
         }
-        sourceBucket = productImageBucket(line.product.image_path);
-        sourcePath = line.product.image_path;
       }
-      const imagePath = await copyQuoteItemImage(
-        supabase,
-        membership.organization_id,
-        sourceBucket,
-        sourcePath,
-        uploadedFile,
-        index + 1,
-      );
+      let imagePath: string | null = null;
+      if (sourceBucket && sourcePath && !uploadedFile && line.product?.image_path === sourcePath) {
+        try {
+          imagePath = await copyQuoteItemImage(
+            supabase,
+            membership.organization_id,
+            sourceBucket,
+            sourcePath,
+            uploadedFile,
+            index + 1,
+          );
+        } catch {
+          skippedProductImages.push(line.product?.name_ar ?? line.itemName);
+          imagePath = null;
+        }
+      } else {
+        imagePath = await copyQuoteItemImage(
+          supabase,
+          membership.organization_id,
+          sourceBucket,
+          sourcePath,
+          uploadedFile,
+          index + 1,
+        );
+      }
       return {
         existing_item_id: source.existingItemId,
         image_path: imagePath,
@@ -655,7 +676,11 @@ async function persistQuoteDraft(
   revalidatePath("/quotes");
   revalidatePath("/products");
   revalidatePath(`/quotes/${savedQuoteId}`);
-  return { quoteId: savedQuoteId, success: "تم حفظ مسودة عرض السعر." };
+  return {
+    quoteId: savedQuoteId,
+    success: "تم حفظ مسودة عرض السعر.",
+    skippedImages: [...new Set(skippedProductImages)],
+  };
 }
 
 export async function saveQuoteDraft(

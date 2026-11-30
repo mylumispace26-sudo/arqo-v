@@ -265,8 +265,12 @@ export function QuoteEditor({
   }
 
   useEffect(() => {
-    if (saveState.quoteId) router.push(`/quotes/${saveState.quoteId}`);
-  }, [router, saveState.quoteId]);
+    if (saveState.quoteId) {
+      const skipped = saveState.skippedImages ?? [];
+      const query = skipped.length ? `?skipped=${encodeURIComponent(skipped.join("|"))}` : "";
+      router.push(`/quotes/${saveState.quoteId}${query}`);
+    }
+  }, [router, saveState.quoteId, saveState.skippedImages]);
 
   function updateLine(key: string, updates: Partial<QuoteLine>) {
     setLines((current) =>

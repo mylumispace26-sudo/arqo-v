@@ -6291,6 +6291,20 @@ html[data-theme="dark"] .assistant-sources a {
   width: 14%;
 }
 
+/* اسم المنتج والوصف يحتاجان عرضًا كافيًا وخطًا واضحًا */
+.qp-col-product {
+  width: 34%;
+}
+
+.qp-items td:nth-child(2) strong {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.qp-items td:nth-child(2) small {
+  font-size: 11px;
+}
+
 .qp-summary {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
@@ -9265,6 +9279,15 @@ body:has(.app-shell) > .theme-toggle {
     width: 100% !important;
     table-layout: fixed;
     font-size: 9pt;
+  }
+
+  /* الجدول بتخطيط ثابت: العرض يُحسب من صف الرأس، لذا نحدد عمود المنتج والصورة صراحة */
+  .qp-document .qp-items th.qp-col-product {
+    width: 38% !important;
+  }
+
+  .qp-document .qp-items th.qp-col-image {
+    width: 12% !important;
   }
 
   .qp-document .qp-items th,
