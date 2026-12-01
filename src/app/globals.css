@@ -6298,7 +6298,7 @@ html[data-theme="dark"] .assistant-sources a {
 }
 
 .qp-col-qty {
-  width: 9%;
+  width: 7%;
 }
 
 .qp-col-price {
@@ -8989,7 +8989,7 @@ body:has(.app-shell) > .theme-toggle {
 }
 
 .qp-col-image {
-  width: 11%;
+  width: 14%;
 }
 
 .qp-items td.qp-col-image {
@@ -8998,7 +8998,7 @@ body:has(.app-shell) > .theme-toggle {
 
 .qp-items td.qp-col-image img {
   width: 100%;
-  max-width: 120px;
+  max-width: 150px;
   height: 100px;
   border: 1px solid var(--qp-line);
   background: #fff;
@@ -9310,7 +9310,7 @@ body:has(.app-shell) > .theme-toggle {
   }
 
   .qp-document .qp-items th.qp-col-image {
-    width: 11% !important;
+    width: 14% !important;
   }
 
   .qp-document .qp-items th,
@@ -9320,8 +9320,8 @@ body:has(.app-shell) > .theme-toggle {
 
   .qp-document .qp-items td.qp-col-image img {
     width: 100%;
-    max-width: 92px;
-    height: 72px;
+    max-width: 112px;
+    height: 88px;
   }
 
   .qp-document .qp-items thead {
