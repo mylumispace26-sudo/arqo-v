@@ -19,6 +19,7 @@ export default async function NewQuotePage() {
 
   return (
     <QuoteEditor
+      key="new-quote"
       canSave={canCreateQuote(data)}
       companyName={data.organizationName}
       customers={data.customers}

@@ -28,6 +28,7 @@ export default async function EditQuotePage({
 
   return (
     <QuoteEditor
+      key={id}
       canSave={canEditQuote(data)}
       companyName={data.organizationName}
       customers={data.customers}
