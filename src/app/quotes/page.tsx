@@ -144,7 +144,7 @@ export default async function QuotesPage({
               {quoteStatuses.map((value) => (
                 <option key={value} value={value}>{quoteStatusLabels[value]}</option>
               ))}
-              <option value="archived">المؤرشفة</option>
+              <option value="archived">سلة المحذوفات والمؤرشفة</option>
             </select>
             <input aria-label="من تاريخ" defaultValue={from} name="from" type="date" />
             <input aria-label="إلى تاريخ" defaultValue={to} name="to" type="date" />

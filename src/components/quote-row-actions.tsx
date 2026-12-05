@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   archiveQuote,
   changeQuoteStatus,
-  deleteQuote,
   duplicateQuoteDraft,
   unarchiveQuote,
   type FormState,
@@ -39,7 +38,6 @@ export function QuoteRowActions({
   const router = useRouter();
   const [copyState, copyAction, copyPending] = useActionState(duplicateQuoteDraft, initialState);
   const [statusState, statusAction, statusPending] = useActionState(changeQuoteStatus, initialState);
-  const [deleteState, deleteAction, deletePending] = useActionState(deleteQuote, initialState);
   const [archiveState, archiveAction, archivePending] = useActionState(archiveQuote, initialState);
   const [restoreState, restoreAction, restorePending] = useActionState(unarchiveQuote, initialState);
 
@@ -48,12 +46,12 @@ export function QuoteRowActions({
   }, [copyState.quoteId, router]);
 
   useEffect(() => {
-    if (statusState.success || deleteState.success || archiveState.success || restoreState.success) router.refresh();
-  }, [statusState.success, deleteState.success, archiveState.success, restoreState.success, router]);
+    if (statusState.success || archiveState.success || restoreState.success) router.refresh();
+  }, [statusState.success, archiveState.success, restoreState.success, router]);
 
   const currentStatus = isQuoteStatus(status) ? status : null;
   const transitions: QuoteStatus[] = currentStatus && !archived ? allowedQuoteTransitions(actor, currentStatus) : [];
-  const error = copyState.error || statusState.error || deleteState.error || archiveState.error || restoreState.error;
+  const error = copyState.error || statusState.error || archiveState.error || restoreState.error;
 
   return (
     <div className="quote-row-actions">
@@ -92,18 +90,19 @@ export function QuoteRowActions({
         </details>
       )}
       {canDeleteQuote(actor, currentStatus ?? "draft") && !archived && (
-        <form action={deleteAction}>
+        <form action={archiveAction}>
           <input name="quote_id" type="hidden" value={quoteId} />
+          <input name="reason" type="hidden" value="نقل المسودة إلى سلة المحذوفات" />
           <button
-            aria-label="حذف المسودة"
+            aria-label="نقل إلى سلة المحذوفات"
             className="quote-action-icon quote-action-danger"
-            disabled={deletePending}
+            disabled={archivePending}
             onClick={(event) => {
-              if (!window.confirm("هل تريد حذف عرض السعر نهائيًا؟ لا يمكن التراجع.")) {
+              if (!window.confirm("نقل المسودة إلى سلة المحذوفات؟ يمكنك استعادتها لاحقًا من السلة.")) {
                 event.preventDefault();
               }
             }}
-            title="حذف"
+            title="نقل إلى سلة المحذوفات"
             type="submit"
           >
             🗑
