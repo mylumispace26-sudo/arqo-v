@@ -541,7 +541,6 @@ export function QuoteEditor({
         discountValue,
         taxRate,
         key,
-        existingItemId,
         imagePath,
       }) => ({
         key,
@@ -554,11 +553,48 @@ export function QuoteEditor({
         discountType,
         discountValue,
         taxRate,
-        existingItemId,
+        // الحفظ يعيد إنشاء البنود بمعرّفات جديدة، فلا نرسل المعرّف القديم؛ الصور تُنسخ من التخزين بمسارها.
+        existingItemId: null,
         imagePath,
       }),
     ),
   });
+
+  // الحفظ التلقائي: يحفظ المسودة بعد توقف التعديل بثانيتين، فلا يضيع العمل عند الخروج أو تسجيل الخروج.
+  const [autosaveQuoteId, setAutosaveQuoteId] = useState<string | null>(quote?.id ?? null);
+  const [autosaveMessage, setAutosaveMessage] = useState("");
+  const latestDraft = useRef(draft);
+  const autosaveIdRef = useRef<string | null>(quote?.id ?? null);
+
+  useEffect(() => {
+    latestDraft.current = draft;
+  }, [draft]);
+
+  useEffect(() => {
+    if (!canSave || savePending || calculationError || !customerId || lines.length === 0) return;
+    if (!lines.every((line) => line.name.trim() && Number(line.quantity) > 0 && line.unitPrice.trim() !== "")) return;
+    // الصور الجديدة غير المرفوعة بعد تُحفظ مع الزر الرئيسي فقط.
+    if (lines.some((line) => line.imageFile)) return;
+    const timer = window.setTimeout(async () => {
+      const payload = new FormData();
+      payload.set("draft", latestDraft.current);
+      if (autosaveIdRef.current) payload.set("quote_id", autosaveIdRef.current);
+      const result = await saveQuoteDraft(initialFormState, payload);
+      if (result.error) {
+        setAutosaveMessage(`تعذر الحفظ التلقائي: ${result.error}`);
+        return;
+      }
+      if (result.quoteId) {
+        autosaveIdRef.current = result.quoteId;
+        setAutosaveQuoteId(result.quoteId);
+        if (!quote) window.history.replaceState(null, "", `/quotes/${result.quoteId}/edit`);
+      }
+      setAutosaveMessage(
+        `تم الحفظ التلقائي الساعة ${new Date().toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" })}`,
+      );
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [draft, canSave, savePending, calculationError, customerId, lines, quote]);
 
   return (
     <QuoteWorkspace
@@ -581,7 +617,7 @@ export function QuoteEditor({
 
       <form action={saveAction} className="quote-editor-form" onSubmit={submitQuote}>
         <input name="draft" type="hidden" value={draft} />
-        {quote && <input name="quote_id" type="hidden" value={quote.id} />}
+        {autosaveQuoteId && <input name="quote_id" type="hidden" value={autosaveQuoteId} />}
 
         <section className="quote-editor-section">
           <SectionHeading number="1" title="بيانات العرض" description="العميل والتواريخ والتفاصيل الأساسية" />
@@ -885,6 +921,7 @@ export function QuoteEditor({
         </div>
 
         {saveState.error && <p className="quote-form-error" role="alert">{saveState.error}</p>}
+        {autosaveMessage && <p className="muted" role="status">{autosaveMessage}</p>}
         <div className="quote-editor-actions">
           {!customerId && <small className="quote-inline-message">اختر العميل أولًا لتفعيل حفظ المسودة.</small>}
           <Link className="button" href="/quotes">إلغاء</Link>
