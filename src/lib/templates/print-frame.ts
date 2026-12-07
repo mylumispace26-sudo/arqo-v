@@ -41,6 +41,7 @@ export function printTemplateFrame(sheetSelector: string) {
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<title></title>
 <base href="${window.location.origin}/">
 <style>
 @page { size: A4; margin: 12mm; }
