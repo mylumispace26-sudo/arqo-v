@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { ClipboardCheck, HandCoins, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Archive, ClipboardCheck, HandCoins, ShieldCheck, type LucideIcon } from "lucide-react";
 import { QuoteWorkspace } from "@/components/quote-workspace";
 import { getQuoteWorkspace } from "@/lib/quotes/server";
 
@@ -36,6 +36,13 @@ const readyTemplates: ReadyTemplate[] = [
     description: "توثيق استلام العميل للمنتجات أو الأعمال وتوقيع الطرفين.",
     icon: ClipboardCheck,
     href: "/templates/delivery-receipt",
+  },
+  {
+    key: "archive",
+    title: "أرشيف النماذج",
+    description: "كل السندات والمحاضر وخطابات الضمان الصادرة، مع تصدير إلى Excel.",
+    icon: Archive,
+    href: "/templates/archive",
   },
 ];
 
