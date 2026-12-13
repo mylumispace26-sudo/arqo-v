@@ -1,6 +1,7 @@
 "use client";
 
 import { Download, Mail, MessageCircle } from "lucide-react";
+import { printTemplateFrame } from "@/lib/templates/print-frame";
 
 // خيارات ما بعد التصدير. لا يُرسل شيء تلقائيًا: كل زر يفتح التطبيق المناسب ليرسل المستخدم بنفسه.
 // واتساب والبريد لا يقبلان مرفقًا من الرابط، لذلك تُرسل الرسالة مع رابط العرض؛ الملف يُحفظ بالزر الأول.
@@ -34,7 +35,7 @@ export function QuoteExportActions({
 
   return (
     <div className="quote-export-group" role="group" aria-label="خيارات العرض بعد التصدير">
-      <button className="button button-primary quote-export-button" onClick={() => window.print()} type="button">
+      <button className="button button-primary quote-export-button" onClick={() => printTemplateFrame(".qp-document")} type="button">
         <Download size={16} aria-hidden="true" />
         <span>حفظ ملف PDF</span>
       </button>
