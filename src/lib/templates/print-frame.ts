@@ -90,7 +90,7 @@ export function printTemplateFrame(sheetSelector: string) {
 }
 
 // ينشئ ملف PDF من المستند نفسه (بدون ترويسة المتصفح)، لحفظه في أرشيف النماذج.
-// الصورة تُوضع في صفحة A4 واحدة، وتُصغّر إن زاد ارتفاعها عن الصفحة.
+// الصورة تُقسَّم على عدة صفحات A4 عند الحاجة.
 export function captureTemplatePdf(sheetSelector: string): Promise<Blob | null> {
   const html = buildTemplateHtml(sheetSelector);
   if (!html) return Promise.resolve(null);
@@ -109,19 +109,24 @@ export function captureTemplatePdf(sheetSelector: string): Promise<Blob | null> 
             useCORS: true,
             windowWidth: 794,
           });
+          // تُقسَّم الصورة على عدة صفحات A4 حسب الارتفاع، فلا تُصغَّر المستندات الطويلة.
           const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-          const pageWidth = 210;
-          const pageHeight = 297;
           const margin = 12;
-          let width = pageWidth - margin * 2;
-          let height = (canvas.height * width) / canvas.width;
-          const maxHeight = pageHeight - margin * 2;
-          if (height > maxHeight) {
-            height = maxHeight;
-            width = (canvas.width * height) / canvas.height;
+          const contentWidth = 210 - margin * 2;
+          const contentHeight = 297 - margin * 2;
+          const sliceHeight = Math.floor((canvas.width * contentHeight) / contentWidth);
+          const context = canvas.getContext("2d");
+          if (!context) return resolve(null);
+          for (let top = 0; top < canvas.height; top += sliceHeight) {
+            const rows = Math.min(sliceHeight, canvas.height - top);
+            const slice = document.createElement("canvas");
+            slice.width = canvas.width;
+            slice.height = rows;
+            slice.getContext("2d")?.drawImage(canvas, 0, top, canvas.width, rows, 0, 0, canvas.width, rows);
+            if (top > 0) pdf.addPage();
+            const height = (rows * contentWidth) / canvas.width;
+            pdf.addImage(slice.toDataURL("image/jpeg", 0.92), "JPEG", margin, margin, contentWidth, height);
           }
-          const x = (pageWidth - width) / 2;
-          pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", x, margin, width, height);
           resolve(pdf.output("blob"));
         } catch {
           resolve(null);

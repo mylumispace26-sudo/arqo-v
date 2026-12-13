@@ -1,7 +1,8 @@
 "use client";
 
 import { Download, Mail, MessageCircle } from "lucide-react";
-import { printTemplateFrame } from "@/lib/templates/print-frame";
+import { useState } from "react";
+import { captureTemplatePdf } from "@/lib/templates/print-frame";
 
 // خيارات ما بعد التصدير. لا يُرسل شيء تلقائيًا: كل زر يفتح التطبيق المناسب ليرسل المستخدم بنفسه.
 // واتساب والبريد لا يقبلان مرفقًا من الرابط، لذلك تُرسل الرسالة مع رابط العرض؛ الملف يُحفظ بالزر الأول.
@@ -16,6 +17,32 @@ export function QuoteExportActions({
   customerEmail: string;
   customerPhone: string;
 }) {
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+
+  // ينزل ملف PDF مباشرة باسم العرض، دون فتح نافذة الطباعة في المتصفح.
+  async function downloadPdf() {
+    setDownloading(true);
+    setDownloadError("");
+    try {
+      const blob = await captureTemplatePdf(".qp-document");
+      if (!blob) {
+        setDownloadError("تعذر إنشاء ملف PDF، حاول مرة أخرى.");
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `عرض-سعر-${quoteNumber.replace(/[\\/:*?"<>|\s]+/g, "-")}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   function message() {
     const link = window.location.href;
     return `عرض سعر رقم ${quoteNumber}${customerName ? ` للعميل ${customerName}` : ""}\n${link}`;
@@ -35,10 +62,11 @@ export function QuoteExportActions({
 
   return (
     <div className="quote-export-group" role="group" aria-label="خيارات العرض بعد التصدير">
-      <button className="button button-primary quote-export-button" onClick={() => printTemplateFrame(".qp-document")} type="button">
+      <button className="button button-primary quote-export-button" disabled={downloading} onClick={downloadPdf} type="button">
         <Download size={16} aria-hidden="true" />
-        <span>حفظ ملف PDF</span>
+        <span>{downloading ? "جارٍ تجهيز الملف..." : "حفظ ملف PDF"}</span>
       </button>
+      {downloadError && <p className="form-message" role="alert">{downloadError}</p>}
       <button className="button quote-export-button" onClick={sendWhatsApp} type="button">
         <MessageCircle size={16} aria-hidden="true" />
         <span>إرسال عبر واتساب</span>
