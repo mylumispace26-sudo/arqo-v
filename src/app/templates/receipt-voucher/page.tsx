@@ -73,7 +73,13 @@ export default async function ReceiptVoucherPage() {
           </div>
         </section>
       ) : (
-        <ReceiptVoucherForm canCreate={canCreate} company={company} initialDate={today} initialNumber={nextNumber} />
+        <ReceiptVoucherForm
+          canCreate={canCreate}
+          company={company}
+          initialDate={today}
+          initialNumber={nextNumber}
+          organizationId={context.organizationId}
+        />
       )}
     </QuoteWorkspace>
   );

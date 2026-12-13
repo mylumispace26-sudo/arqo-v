@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
+import { openArchivedPdf } from "@/lib/templates/archive-files";
 
 export type ArchiveRecord = {
   id: string;
@@ -10,6 +12,9 @@ export type ArchiveRecord = {
   customer: string;
   detail: string;
   createdAt: string;
+  pdfPath: string | null;
+  revisions: number;
+  editHref: string;
 };
 
 const types = ["سند قبض", "محضر استلام", "خطاب ضمان"] as const;
@@ -20,12 +25,22 @@ function csvCell(value: string) {
 
 export function TemplatesArchive({ records }: { records: ArchiveRecord[] }) {
   const [type, setType] = useState("");
+  const [openError, setOpenError] = useState("");
+  const [openingId, setOpeningId] = useState<string | null>(null);
   const visible = useMemo(() => (type ? records.filter((record) => record.type === type) : records), [records, type]);
 
   function exportCsv() {
-    const header = ["النوع", "الرقم", "التاريخ", "العميل", "التفاصيل", "تاريخ الحفظ"];
+    const header = ["النوع", "الرقم", "التاريخ", "العميل", "التفاصيل", "تاريخ الحفظ", "عدد النسخ"];
     const lines = visible.map((record) =>
-      [record.type, record.number, record.date, record.customer, record.detail, record.createdAt.slice(0, 16).replace("T", " ")]
+      [
+        record.type,
+        record.number,
+        record.date,
+        record.customer,
+        record.detail,
+        record.createdAt.slice(0, 16).replace("T", " "),
+        String(record.revisions),
+      ]
         .map(csvCell)
         .join(","),
     );
@@ -37,6 +52,19 @@ export function TemplatesArchive({ records }: { records: ArchiveRecord[] }) {
     link.download = `أرشيف-النماذج-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  async function openPdf(record: ArchiveRecord) {
+    if (!record.pdfPath) return;
+    setOpenError("");
+    setOpeningId(record.id);
+    const result = await openArchivedPdf(record.pdfPath);
+    setOpeningId(null);
+    if (result.error || !result.url) {
+      setOpenError(result.error ?? "تعذر فتح الملف.");
+      return;
+    }
+    window.open(result.url, "_blank", "noopener");
   }
 
   return (
@@ -58,6 +86,8 @@ export function TemplatesArchive({ records }: { records: ArchiveRecord[] }) {
         </button>
       </div>
 
+      {openError && <p className="assistant-error" role="alert">{openError}</p>}
+
       {visible.length === 0 ? (
         <p className="muted">لا توجد مستندات محفوظة بعد.</p>
       ) : (
@@ -71,6 +101,8 @@ export function TemplatesArchive({ records }: { records: ArchiveRecord[] }) {
                 <th>العميل</th>
                 <th>التفاصيل</th>
                 <th>تاريخ الحفظ</th>
+                <th>النسخ</th>
+                <th>الإجراءات</th>
               </tr>
             </thead>
             <tbody>
@@ -82,6 +114,22 @@ export function TemplatesArchive({ records }: { records: ArchiveRecord[] }) {
                   <td>{record.customer}</td>
                   <td>{record.detail}</td>
                   <td dir="ltr">{record.createdAt.slice(0, 16).replace("T", " ")}</td>
+                  <td>{record.revisions}</td>
+                  <td>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <button
+                        className="button"
+                        disabled={!record.pdfPath || openingId === record.id}
+                        onClick={() => openPdf(record)}
+                        type="button"
+                      >
+                        {openingId === record.id ? "جارٍ الفتح…" : record.pdfPath ? "فتح PDF" : "لا يوجد PDF"}
+                      </button>
+                      <Link className="button" href={record.editHref}>
+                        تعديل
+                      </Link>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

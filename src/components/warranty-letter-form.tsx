@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { OptionalImage } from "@/components/optional-image";
-import { saveWarrantyLetter, type WarrantyDeviceInput } from "@/app/templates/warranty-letter/actions";
+import { saveWarrantyLetter, updateWarrantyLetter, type WarrantyDeviceInput } from "@/app/templates/warranty-letter/actions";
+import { archiveTemplatePdf } from "@/lib/templates/archive-files";
 import { printTemplateFrame } from "@/lib/templates/print-frame";
 
 type Company = {
@@ -17,26 +18,46 @@ type Company = {
 
 type Device = WarrantyDeviceInput & { key: number };
 
+export type WarrantyLetterRecord = {
+  id: string;
+  customerName: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  issueDate: string;
+  devices: WarrantyDeviceInput[];
+  warrantyYears: string;
+  maintenanceYears: string;
+  signatoryName: string;
+};
+
 export function WarrantyLetterForm({
   canCreate,
   company,
   initialDate,
+  organizationId,
+  record,
 }: {
   canCreate: boolean;
   company: Company;
   initialDate: string;
+  organizationId: string;
+  record?: WarrantyLetterRecord;
 }) {
-  const [customerName, setCustomerName] = useState("");
-  const [invoiceNumber, setInvoiceNumber] = useState("");
-  const [invoiceDate, setInvoiceDate] = useState(initialDate);
-  const [issueDate, setIssueDate] = useState(initialDate);
-  const [devices, setDevices] = useState<Device[]>([{ key: 1, name: "", serial: "" }]);
-  const [nextKey, setNextKey] = useState(2);
-  const [warrantyYears, setWarrantyYears] = useState("2");
-  const [maintenanceYears, setMaintenanceYears] = useState("2");
-  const [signatory, setSignatory] = useState(company.signatoryDefault);
+  const [customerName, setCustomerName] = useState(record?.customerName ?? "");
+  const [invoiceNumber, setInvoiceNumber] = useState(record?.invoiceNumber ?? "");
+  const [invoiceDate, setInvoiceDate] = useState(record?.invoiceDate ?? initialDate);
+  const [issueDate, setIssueDate] = useState(record?.issueDate ?? initialDate);
+  const initialDevices: Device[] = record?.devices.length
+    ? record.devices.map((device, index) => ({ key: index + 1, ...device }))
+    : [{ key: 1, name: "", serial: "" }];
+  const [devices, setDevices] = useState<Device[]>(initialDevices);
+  const [nextKey, setNextKey] = useState(initialDevices.length + 1);
+  const [warrantyYears, setWarrantyYears] = useState(record?.warrantyYears ?? "2");
+  const [maintenanceYears, setMaintenanceYears] = useState(record?.maintenanceYears ?? "2");
+  const [signatory, setSignatory] = useState(record?.signatoryName ?? company.signatoryDefault);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   const filledDevices = devices.filter((device) => device.name.trim() || device.serial.trim());
   const devicesValid = filledDevices.length > 0 && filledDevices.every((device) => device.name.trim().length >= 2 && device.serial.trim());
@@ -58,8 +79,9 @@ export function WarrantyLetterForm({
 
   async function handleSave() {
     setError("");
+    setNotice("");
     setPending(true);
-    const result = await saveWarrantyLetter({
+    const input = {
       customerName,
       invoiceNumber,
       invoiceDate,
@@ -68,13 +90,41 @@ export function WarrantyLetterForm({
       warrantyYears,
       maintenanceYears,
       signatoryName: signatory,
-    });
-    setPending(false);
-    if ("error" in result) {
-      setError(result.error);
-      return;
+    };
+    let documentId: string;
+    if (record) {
+      const result = await updateWarrantyLetter(record.id, input);
+      if ("error" in result) {
+        setPending(false);
+        setError(result.error);
+        return;
+      }
+      documentId = record.id;
+    } else {
+      const result = await saveWarrantyLetter(input);
+      if ("error" in result) {
+        setPending(false);
+        setError(result.error);
+        return;
+      }
+      documentId = result.id;
     }
-    setTimeout(() => printTemplateFrame(".warranty-print-root"), 80);
+    // ينتظر تحديث المعاينة، ثم يحفظ نسخة PDF في الأرشيف ويفتح الطباعة
+    setTimeout(async () => {
+      const archived = await archiveTemplatePdf({
+        organizationId,
+        documentType: "warranty_letter",
+        documentId,
+        sheetSelector: ".warranty-print-root",
+      });
+      setPending(false);
+      if (archived.error) {
+        setError(archived.error);
+      } else {
+        setNotice(`تم حفظ نسخة PDF في أرشيف النماذج (نسخة ${archived.revision}).`);
+      }
+      printTemplateFrame(".warranty-print-root");
+    }, 120);
   }
 
   return (
@@ -119,8 +169,9 @@ export function WarrantyLetterForm({
           </label>
 
           {error && <p className="assistant-error" role="alert">{error}</p>}
+          {notice && <p className="muted" role="status">{notice}</p>}
           <button className="button button-primary" disabled={!canCreate || pending || !ready || !invoiceDate || !issueDate} onClick={handleSave} type="button">
-            {pending ? "جارٍ الحفظ…" : "حفظ وطباعة (PDF)"}
+            {pending ? "جارٍ الحفظ…" : record ? "حفظ التعديل وطباعة (PDF)" : "حفظ وطباعة (PDF)"}
           </button>
           {!canCreate && <p className="muted">ليس لديك صلاحية إصدار المستندات.</p>}
           {!devicesValid && <p className="muted">كل جهاز يحتاج اسمًا ورقمًا تسلسليًا.</p>}

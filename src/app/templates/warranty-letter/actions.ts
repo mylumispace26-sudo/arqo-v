@@ -19,16 +19,14 @@ export type WarrantyLetterInput = {
   signatoryName: string;
 };
 
-export type WarrantyLetterResult = { error: string } | { ok: true; deviceCount: number };
+export type WarrantyLetterResult =
+  | { error: string }
+  | { ok: true; id: string; deviceCount: number; organizationId: string };
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+const uuidPattern = /^[0-9a-f-]{36}$/i;
 
-export async function saveWarrantyLetter(input: WarrantyLetterInput): Promise<WarrantyLetterResult> {
-  const context = await getQuoteWorkspace();
-  if (!context.permissions.includes("documents.create")) {
-    return { error: "ليس لديك صلاحية إصدار المستندات." };
-  }
-
+function validateWarrantyInput(input: WarrantyLetterInput) {
   const customerName = input.customerName.trim();
   const invoiceNumber = input.invoiceNumber.trim();
   const signatoryName = input.signatoryName.trim();
@@ -36,52 +34,103 @@ export async function saveWarrantyLetter(input: WarrantyLetterInput): Promise<Wa
   const maintenanceYears = Number(input.maintenanceYears);
 
   if (customerName.length < 2 || customerName.length > 180) {
-    return { error: "أدخل اسم الشركة أو العميل (حرفان على الأقل)." };
+    return { ok: false as const, error: "أدخل اسم الشركة أو العميل (حرفان على الأقل)." };
   }
   if (!invoiceNumber || invoiceNumber.length > 60) {
-    return { error: "أدخل رقم الفاتورة." };
+    return { ok: false as const, error: "أدخل رقم الفاتورة." };
   }
   if (!datePattern.test(input.invoiceDate) || !datePattern.test(input.issueDate)) {
-    return { error: "أدخل تاريخ الفاتورة وتاريخ الخطاب." };
+    return { ok: false as const, error: "أدخل تاريخ الفاتورة وتاريخ الخطاب." };
   }
 
   const devices = input.devices
     .map((device) => ({ name: device.name.trim(), serial: device.serial.trim() }))
     .filter((device) => device.name || device.serial);
-  if (devices.length === 0) return { error: "أضف جهازًا واحدًا على الأقل." };
-  if (devices.length > 50) return { error: "الحد الأقصى 50 جهازًا في الخطاب الواحد." };
+  if (devices.length === 0) return { ok: false as const, error: "أضف جهازًا واحدًا على الأقل." };
+  if (devices.length > 50) return { ok: false as const, error: "الحد الأقصى 50 جهازًا في الخطاب الواحد." };
   for (const device of devices) {
     if (device.name.length < 2 || device.name.length > 200) {
-      return { error: "كل جهاز يحتاج اسمًا (حرفان على الأقل)." };
+      return { ok: false as const, error: "كل جهاز يحتاج اسمًا (حرفان على الأقل)." };
     }
     if (!device.serial || device.serial.length > 80) {
-      return { error: `أدخل الرقم التسلسلي للجهاز "${device.name}".` };
+      return { ok: false as const, error: `أدخل الرقم التسلسلي للجهاز "${device.name}".` };
     }
   }
 
   if (!Number.isInteger(warrantyYears) || warrantyYears < 1 || warrantyYears > 10) {
-    return { error: "مدة الضمان بين سنة و10 سنوات." };
+    return { ok: false as const, error: "مدة الضمان بين سنة و10 سنوات." };
   }
   if (!Number.isInteger(maintenanceYears) || maintenanceYears < 1 || maintenanceYears > 10) {
-    return { error: "مدة الصيانة الدورية بين سنة و10 سنوات." };
+    return { ok: false as const, error: "مدة الصيانة الدورية بين سنة و10 سنوات." };
   }
   if (signatoryName.length < 2 || signatoryName.length > 120) {
-    return { error: "أدخل اسم المسؤول الذي يوقّع الخطاب." };
+    return { ok: false as const, error: "أدخل اسم المسؤول الذي يوقّع الخطاب." };
   }
 
-  const { error } = await context.supabase.from("warranty_letters").insert({
-    organization_id: context.organizationId,
-    customer_name: customerName,
-    invoice_number: invoiceNumber,
-    invoice_date: input.invoiceDate,
-    issue_date: input.issueDate,
-    devices,
-    warranty_years: warrantyYears,
-    maintenance_years: maintenanceYears,
-    signatory_name: signatoryName,
-  });
-  if (error) return { error: `تعذر حفظ الخطاب: ${error.message}` };
+  return {
+    ok: true as const,
+    row: {
+      customer_name: customerName,
+      invoice_number: invoiceNumber,
+      invoice_date: input.invoiceDate,
+      issue_date: input.issueDate,
+      devices,
+      warranty_years: warrantyYears,
+      maintenance_years: maintenanceYears,
+      signatory_name: signatoryName,
+    },
+    deviceCount: devices.length,
+  } as const;
+}
+
+export async function saveWarrantyLetter(input: WarrantyLetterInput): Promise<WarrantyLetterResult> {
+  const context = await getQuoteWorkspace();
+  if (!context.permissions.includes("documents.create")) {
+    return { error: "ليس لديك صلاحية إصدار المستندات." };
+  }
+
+  const validated = validateWarrantyInput(input);
+  if (!validated.ok) return { error: validated.error };
+
+  const { data, error } = await context.supabase
+    .from("warranty_letters")
+    .insert({ ...validated.row, organization_id: context.organizationId })
+    .select("id")
+    .single();
+  if (error || !data) return { error: `تعذر حفظ الخطاب: ${error?.message ?? "خطأ غير معروف"}` };
 
   revalidatePath("/templates/warranty-letter");
-  return { ok: true, deviceCount: devices.length };
+  revalidatePath("/templates/archive");
+  return {
+    ok: true as const,
+    id: data.id,
+    deviceCount: validated.deviceCount,
+    organizationId: context.organizationId,
+  };
+}
+
+export async function updateWarrantyLetter(
+  id: string,
+  input: WarrantyLetterInput,
+): Promise<{ error: string } | { ok: true; organizationId: string }> {
+  const context = await getQuoteWorkspace();
+  if (!context.permissions.includes("documents.create")) {
+    return { error: "ليس لديك صلاحية تعديل المستندات." };
+  }
+  if (!uuidPattern.test(id)) return { error: "الخطاب غير موجود." };
+
+  const validated = validateWarrantyInput(input);
+  if (!validated.ok) return { error: validated.error };
+
+  const { data, error } = await context.supabase
+    .from("warranty_letters")
+    .update(validated.row)
+    .eq("id", id)
+    .eq("organization_id", context.organizationId)
+    .select("id");
+  if (error) return { error: `تعذر تعديل الخطاب: ${error.message}` };
+  if (!data || data.length === 0) return { error: "الخطاب غير موجود أو ليس لديك صلاحية تعديله." };
+
+  revalidatePath("/templates/archive");
+  return { ok: true, organizationId: context.organizationId };
 }

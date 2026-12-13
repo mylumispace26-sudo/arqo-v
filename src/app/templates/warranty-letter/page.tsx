@@ -63,7 +63,12 @@ export default async function WarrantyLetterPage() {
           </div>
         </section>
       ) : (
-        <WarrantyLetterForm canCreate={canCreate} company={company} initialDate={today} />
+        <WarrantyLetterForm
+          canCreate={canCreate}
+          company={company}
+          initialDate={today}
+          organizationId={context.organizationId}
+        />
       )}
     </QuoteWorkspace>
   );

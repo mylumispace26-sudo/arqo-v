@@ -33,9 +33,32 @@ export default async function TemplatesArchivePage() {
         .limit(1000),
     ]);
 
+    const { data: files } = await context.supabase
+      .from("template_document_files")
+      .select("document_type, document_id, revision, pdf_path")
+      .eq("organization_id", context.organizationId)
+      .order("revision", { ascending: false })
+      .limit(5000);
+    // آخر نسخة PDF لكل مستند، وعدد النسخ
+    const latestFile = new Map<string, { path: string; revisions: number }>();
+    for (const file of files ?? []) {
+      const key = `${file.document_type}:${file.document_id}`;
+      const current = latestFile.get(key);
+      if (current) {
+        current.revisions += 1;
+      } else {
+        latestFile.set(key, { path: file.pdf_path, revisions: 1 });
+      }
+    }
+    const fileFor = (type: string, id: string) => latestFile.get(`${type}:${id}`);
+
     for (const row of vouchers.data ?? []) {
+      const file = fileFor("receipt_voucher", row.id);
       records.push({
         id: row.id,
+        pdfPath: file?.path ?? null,
+        revisions: file?.revisions ?? 0,
+        editHref: `/templates/receipt-voucher/${row.id}`,
         type: "سند قبض",
         number: String(row.voucher_number).padStart(6, "0"),
         date: row.issue_date,
@@ -46,8 +69,12 @@ export default async function TemplatesArchivePage() {
     }
     for (const row of deliveries.data ?? []) {
       const items = Array.isArray(row.items) ? row.items : [];
+      const file = fileFor("delivery_receipt", row.id);
       records.push({
         id: row.id,
+        pdfPath: file?.path ?? null,
+        revisions: file?.revisions ?? 0,
+        editHref: `/templates/delivery-receipt/${row.id}`,
         type: "محضر استلام",
         number: row.invoice_number ? `فاتورة ${row.invoice_number}` : "—",
         date: row.issue_date,
@@ -58,8 +85,12 @@ export default async function TemplatesArchivePage() {
     }
     for (const row of warranties.data ?? []) {
       const devices = Array.isArray(row.devices) ? row.devices : [];
+      const file = fileFor("warranty_letter", row.id);
       records.push({
         id: row.id,
+        pdfPath: file?.path ?? null,
+        revisions: file?.revisions ?? 0,
+        editHref: `/templates/warranty-letter/${row.id}`,
         type: "خطاب ضمان",
         number: `فاتورة ${row.invoice_number}`,
         date: row.issue_date,

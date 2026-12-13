@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { OptionalImage } from "@/components/optional-image";
-import { saveReceiptVoucher } from "@/app/templates/receipt-voucher/actions";
+import { saveReceiptVoucher, updateReceiptVoucher } from "@/app/templates/receipt-voucher/actions";
 import { amountInWords } from "@/lib/quotes/amount-words";
+import { archiveTemplatePdf } from "@/lib/templates/archive-files";
 import { printTemplateFrame } from "@/lib/templates/print-frame";
 
 type Company = {
@@ -15,24 +16,38 @@ type Company = {
 
 const amountPattern = /^\d{1,12}(\.\d{1,2})?$/;
 
+export type ReceiptVoucherRecord = {
+  id: string;
+  voucherNumber: number;
+  issueDate: string;
+  customerName: string;
+  amount: string;
+  reason: string;
+};
+
 export function ReceiptVoucherForm({
   canCreate,
   company,
   initialDate,
   initialNumber,
+  organizationId,
+  record,
 }: {
   canCreate: boolean;
   company: Company;
   initialDate: string;
   initialNumber: number;
+  organizationId: string;
+  record?: ReceiptVoucherRecord;
 }) {
-  const [voucherNumber, setVoucherNumber] = useState(String(initialNumber));
-  const [issueDate, setIssueDate] = useState(initialDate);
-  const [customerName, setCustomerName] = useState("");
-  const [amount, setAmount] = useState("");
-  const [reason, setReason] = useState("");
+  const [voucherNumber, setVoucherNumber] = useState(String(record?.voucherNumber ?? initialNumber));
+  const [issueDate, setIssueDate] = useState(record?.issueDate ?? initialDate);
+  const [customerName, setCustomerName] = useState(record?.customerName ?? "");
+  const [amount, setAmount] = useState(record?.amount ?? "");
+  const [reason, setReason] = useState(record?.reason ?? "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [savedNumber, setSavedNumber] = useState<number | null>(null);
 
   const validAmount = amountPattern.test(amount.trim()) && Number(amount) > 0;
@@ -43,15 +58,44 @@ export function ReceiptVoucherForm({
 
   async function handleSave() {
     setError("");
+    setNotice("");
     setPending(true);
-    const result = await saveReceiptVoucher({ voucherNumber, issueDate, customerName, amount, reason });
-    setPending(false);
-    if ("error" in result) {
-      setError(result.error);
-      return;
+    const input = { voucherNumber, issueDate, customerName, amount, reason };
+    let documentId: string;
+    if (record) {
+      const result = await updateReceiptVoucher(record.id, input);
+      if ("error" in result) {
+        setPending(false);
+        setError(result.error);
+        return;
+      }
+      documentId = record.id;
+    } else {
+      const result = await saveReceiptVoucher(input);
+      if ("error" in result) {
+        setPending(false);
+        setError(result.error);
+        return;
+      }
+      documentId = result.id;
+      setSavedNumber(result.number);
     }
-    setSavedNumber(result.number);
-    setTimeout(() => printTemplateFrame(".receipt-print-area"), 80);
+    // ينتظر تحديث المعاينة، ثم يحفظ نسخة PDF في الأرشيف ويفتح الطباعة
+    setTimeout(async () => {
+      const archived = await archiveTemplatePdf({
+        organizationId,
+        documentType: "receipt_voucher",
+        documentId,
+        sheetSelector: ".receipt-print-area",
+      });
+      setPending(false);
+      if (archived.error) {
+        setError(archived.error);
+      } else {
+        setNotice(`تم حفظ نسخة PDF في أرشيف النماذج (نسخة ${archived.revision}).`);
+      }
+      printTemplateFrame(".receipt-print-area");
+    }, 120);
   }
 
   return (
@@ -110,6 +154,7 @@ export function ReceiptVoucherForm({
         </label>
 
         {error && <p className="assistant-error" role="alert">{error}</p>}
+        {notice && <p className="muted" role="status">{notice}</p>}
 
         <button
           className="button button-primary"
@@ -117,7 +162,7 @@ export function ReceiptVoucherForm({
           onClick={handleSave}
           type="button"
         >
-          {pending ? "جارٍ الحفظ…" : "حفظ وطباعة (PDF)"}
+          {pending ? "جارٍ الحفظ…" : record ? "حفظ التعديل وطباعة (PDF)" : "حفظ وطباعة (PDF)"}
         </button>
         {!canCreate && <p className="muted">ليس لديك صلاحية إصدار المستندات.</p>}
       </section>

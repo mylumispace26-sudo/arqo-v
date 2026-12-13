@@ -62,7 +62,12 @@ export default async function DeliveryReceiptPage() {
           </div>
         </section>
       ) : (
-        <DeliveryReceiptForm canCreate={canCreate} company={company} initialDate={today} />
+        <DeliveryReceiptForm
+          canCreate={canCreate}
+          company={company}
+          initialDate={today}
+          organizationId={context.organizationId}
+        />
       )}
     </QuoteWorkspace>
   );
