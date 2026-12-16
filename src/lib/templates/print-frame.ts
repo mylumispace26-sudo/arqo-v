@@ -89,6 +89,80 @@ export function printTemplateFrame(sheetSelector: string) {
   );
 }
 
+// أبعاد صفحة A4 بالملّيمتر، والهامش نفسه في كل الصفحات (أعلى، أسفل، يمين، يسار).
+const PAGE_MARGIN_MM = 12;
+const PAGE_WIDTH_MM = 210;
+const PAGE_HEIGHT_MM = 297;
+// دقة الالتقاط (بكسل لكل بكسل CSS)، تُستخدم لحساب حدود الصفحات وقص الصورة.
+const CAPTURE_SCALE = 2;
+
+// يجمع حدود العناصر (أطفال المستند وصفوف الجداول) بالبكسل داخل الصورة الملتقطة.
+// القطع يحدث عند هذه الحدود فقط، فلا تُقطع صفحة الصف أو الكتلة في منتصفها.
+function collectBreakPoints(root: HTMLElement, body: HTMLElement, pxPerCss: number) {
+  const origin = body.getBoundingClientRect().top;
+  const nodes: HTMLElement[] = [root, ...Array.from(root.children) as HTMLElement[], ...Array.from(root.querySelectorAll<HTMLElement>("tr"))];
+  const points = new Set<number>();
+  let contentBottom = 0;
+  for (const node of nodes) {
+    const rect = node.getBoundingClientRect();
+    if (rect.height === 0) continue;
+    const end = Math.round((rect.bottom - origin) * pxPerCss);
+    points.add(end);
+    contentBottom = Math.max(contentBottom, end);
+  }
+  return { points: [...points].sort((a, b) => a - b), contentBottom };
+}
+
+// يحدد نهايات الصفحات: أكبر حد للكتل يقع داخل ارتفاع الصفحة، وإن لم يوجد (كتلة أطول من صفحة) يُقطع عند الارتفاع.
+export function pageEnds(points: number[], contentBottom: number, pageHeightPx: number) {
+  const ends: number[] = [];
+  let top = 0;
+  while (contentBottom - top > pageHeightPx) {
+    const limit = top + pageHeightPx;
+    let cut = 0;
+    for (const point of points) {
+      if (point > limit) break;
+      if (point > top) cut = point;
+    }
+    if (cut <= top) cut = limit;
+    ends.push(cut);
+    top = cut;
+  }
+  ends.push(contentBottom);
+  return ends;
+}
+
+// يبني ملف PDF متعدد الصفحات من الصورة الملتقطة بهامش ثابت في كل صفحة.
+function buildPdfPages(canvas: HTMLCanvasElement, doc: Document, sheetSelector: string) {
+  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const contentWidth = PAGE_WIDTH_MM - PAGE_MARGIN_MM * 2;
+  const context = canvas.getContext("2d");
+  if (!context) return pdf;
+
+  // الالتقاط يتم بنسبة CAPTURE_SCALE بكسل لكل بكسل CSS. نقص الصورة على عرض الجسم فقط (بدون الفراغ الجانبي للنافذة).
+  const bodyRect = doc.body.getBoundingClientRect();
+  const cropX = Math.max(0, Math.round(bodyRect.left * CAPTURE_SCALE));
+  const cropWidth = Math.min(canvas.width - cropX, Math.round(bodyRect.width * CAPTURE_SCALE));
+  const root = doc.querySelector<HTMLElement>(sheetSelector) ?? doc.body;
+  const { points, contentBottom } = collectBreakPoints(root, doc.body, CAPTURE_SCALE);
+  const pageHeightPx = Math.floor((cropWidth * (PAGE_HEIGHT_MM - PAGE_MARGIN_MM * 2)) / contentWidth);
+  const ends = pageEnds(points, Math.min(contentBottom || canvas.height, canvas.height), pageHeightPx);
+
+  let start = 0;
+  ends.forEach((end, index) => {
+    const rows = end - start;
+    const slice = document.createElement("canvas");
+    slice.width = cropWidth;
+    slice.height = rows;
+    slice.getContext("2d")?.drawImage(canvas, cropX, start, cropWidth, rows, 0, 0, cropWidth, rows);
+    if (index > 0) pdf.addPage();
+    const height = (rows * contentWidth) / cropWidth;
+    pdf.addImage(slice.toDataURL("image/jpeg", 0.92), "JPEG", PAGE_MARGIN_MM, PAGE_MARGIN_MM, contentWidth, height);
+    start = end;
+  });
+  return pdf;
+}
+
 // ينشئ ملف PDF من المستند نفسه (بدون ترويسة المتصفح)، لحفظه في أرشيف النماذج.
 // الصورة تُقسَّم على عدة صفحات A4 عند الحاجة.
 export function captureTemplatePdf(sheetSelector: string): Promise<Blob | null> {
@@ -104,29 +178,12 @@ export function captureTemplatePdf(sheetSelector: string): Promise<Blob | null> 
           if (!doc?.body) return resolve(null);
           await doc.fonts?.ready;
           const canvas = await html2canvas(doc.body, {
-            scale: 2,
+            scale: CAPTURE_SCALE,
             backgroundColor: "#ffffff",
             useCORS: true,
             windowWidth: 794,
           });
-          // تُقسَّم الصورة على عدة صفحات A4 حسب الارتفاع، فلا تُصغَّر المستندات الطويلة.
-          const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-          const margin = 12;
-          const contentWidth = 210 - margin * 2;
-          const contentHeight = 297 - margin * 2;
-          const sliceHeight = Math.floor((canvas.width * contentHeight) / contentWidth);
-          const context = canvas.getContext("2d");
-          if (!context) return resolve(null);
-          for (let top = 0; top < canvas.height; top += sliceHeight) {
-            const rows = Math.min(sliceHeight, canvas.height - top);
-            const slice = document.createElement("canvas");
-            slice.width = canvas.width;
-            slice.height = rows;
-            slice.getContext("2d")?.drawImage(canvas, 0, top, canvas.width, rows, 0, 0, canvas.width, rows);
-            if (top > 0) pdf.addPage();
-            const height = (rows * contentWidth) / canvas.width;
-            pdf.addImage(slice.toDataURL("image/jpeg", 0.92), "JPEG", margin, margin, contentWidth, height);
-          }
+          const pdf = buildPdfPages(canvas, doc, sheetSelector);
           resolve(pdf.output("blob"));
         } catch {
           resolve(null);
