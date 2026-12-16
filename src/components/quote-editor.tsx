@@ -314,6 +314,7 @@ export function QuoteEditor({
   }
 
   function duplicateLine(index: number) {
+    saveImmediately.current = true;
     setLines((current) => {
       const source = current[index];
       if (!source) return current;
@@ -364,6 +365,7 @@ export function QuoteEditor({
 
   function applyProduct(line: QuoteLine, product: Product) {
     setProductMenuKey(null);
+    saveImmediately.current = true;
     if (line.imageUrl?.startsWith("blob:")) {
       URL.revokeObjectURL(line.imageUrl);
       previewUrls.current.delete(line.imageUrl);
@@ -496,6 +498,7 @@ export function QuoteEditor({
   function applyImportedRows() {
     const validRows = importedRows.filter((line) => !importRowError(line));
     if (!validRows.length) return;
+    saveImmediately.current = true;
     setLines((current) => [
       ...current,
       ...validRows.map((row) => {
@@ -560,39 +563,62 @@ export function QuoteEditor({
     ),
   });
 
-  // الحفظ التلقائي: يحفظ المسودة بعد توقف التعديل بثانيتين، فلا يضيع العمل عند الخروج أو تسجيل الخروج.
+  // الحفظ التلقائي: يحفظ المسودة بعد توقف التعديل بثانيتين، ويحفظ فورًا عند إضافة منتج أو بند.
+  // لا يعمل حفظان معًا: إن تغيّر شيء أثناء الحفظ، يُحفظ آخر مسودة فور انتهاء الحفظ الجاري.
   const [autosaveQuoteId, setAutosaveQuoteId] = useState<string | null>(quote?.id ?? null);
   const [autosaveMessage, setAutosaveMessage] = useState("");
   const latestDraft = useRef(draft);
   const autosaveIdRef = useRef<string | null>(quote?.id ?? null);
+  const saveImmediately = useRef(false);
+  const autosaveRunning = useRef(false);
+  const autosaveQueued = useRef(false);
 
   useEffect(() => {
     latestDraft.current = draft;
   }, [draft]);
 
+  async function runAutosave() {
+    if (autosaveRunning.current) {
+      autosaveQueued.current = true;
+      return;
+    }
+    autosaveRunning.current = true;
+    try {
+      do {
+        autosaveQueued.current = false;
+        const payload = new FormData();
+        payload.set("draft", latestDraft.current);
+        if (autosaveIdRef.current) payload.set("quote_id", autosaveIdRef.current);
+        const result = await saveQuoteDraft(initialFormState, payload);
+        if (result.error) {
+          setAutosaveMessage(`تعذر الحفظ التلقائي: ${result.error}`);
+          break;
+        }
+        if (result.quoteId) {
+          autosaveIdRef.current = result.quoteId;
+          setAutosaveQuoteId(result.quoteId);
+          if (!quote) window.history.replaceState(null, "", `/quotes/${result.quoteId}/edit`);
+        }
+        setAutosaveMessage(
+          `تم الحفظ التلقائي الساعة ${new Date().toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" })}`,
+        );
+      } while (autosaveQueued.current);
+    } finally {
+      autosaveRunning.current = false;
+    }
+  }
+  // مرجع إلى أحدث نسخة من الدالة، حتى لا تُعاد جدولة الحفظ بسبب تغيّر الدالة في كل عرض.
+  const runAutosaveRef = useRef(runAutosave);
+  runAutosaveRef.current = runAutosave;
+
   useEffect(() => {
+    const immediate = saveImmediately.current;
+    saveImmediately.current = false;
     if (!canSave || savePending || calculationError || !customerId || lines.length === 0) return;
     if (!lines.every((line) => line.name.trim() && Number(line.quantity) > 0 && line.unitPrice.trim() !== "")) return;
     // الصور الجديدة غير المرفوعة بعد تُحفظ مع الزر الرئيسي فقط.
     if (lines.some((line) => line.imageFile)) return;
-    const timer = window.setTimeout(async () => {
-      const payload = new FormData();
-      payload.set("draft", latestDraft.current);
-      if (autosaveIdRef.current) payload.set("quote_id", autosaveIdRef.current);
-      const result = await saveQuoteDraft(initialFormState, payload);
-      if (result.error) {
-        setAutosaveMessage(`تعذر الحفظ التلقائي: ${result.error}`);
-        return;
-      }
-      if (result.quoteId) {
-        autosaveIdRef.current = result.quoteId;
-        setAutosaveQuoteId(result.quoteId);
-        if (!quote) window.history.replaceState(null, "", `/quotes/${result.quoteId}/edit`);
-      }
-      setAutosaveMessage(
-        `تم الحفظ التلقائي الساعة ${new Date().toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" })}`,
-      );
-    }, 2000);
+    const timer = window.setTimeout(() => void runAutosaveRef.current(), immediate ? 0 : 2000);
     return () => window.clearTimeout(timer);
   }, [draft, canSave, savePending, calculationError, customerId, lines, quote]);
 
