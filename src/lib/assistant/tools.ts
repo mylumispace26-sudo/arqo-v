@@ -5,8 +5,8 @@
 // ولا معرّفات، ولا روابط، ولا بيانات اتصال. روابط المصادر ترجع في "sources" داخل البرنامج فقط.
 
 import type { ClaudeTool } from "@/lib/assistant/claude-client";
-import { validateProductInput, type ProductFormInput } from "@/lib/products/validation";
-import { validateCustomerInput, type CustomerFormInput } from "@/lib/customers/validation";
+import { validateProductInput, type ProductFormInput } from "../products/validation.ts";
+import { validateCustomerInput, type CustomerFormInput } from "../customers/validation.ts";
 
 export type AssistantSourceLink = { label: string; href: string };
 

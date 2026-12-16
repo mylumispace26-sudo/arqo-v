@@ -12,7 +12,9 @@ function matchesTemplate(selector: string) {
   return TEMPLATE_PREFIXES.some((prefix) => selector.includes(prefix));
 }
 
-function collectTemplateCss(): string {
+// includePrintRules: قواعد @media print (تُطبع بها الصفحة). نسخة الأرشيف تُلتقط بقواعد الشاشة فقط،
+// لأن قواعد الطباعة (إخفاء الصفحة وتثبيت المحتوى) تُفرغ الصورة الملتقطة.
+function collectTemplateCss(includePrintRules: boolean): string {
   const parts: string[] = [];
   for (const sheet of Array.from(document.styleSheets)) {
     let rules: CSSRuleList;
@@ -24,7 +26,7 @@ function collectTemplateCss(): string {
     for (const rule of Array.from(rules)) {
       if (rule instanceof CSSStyleRule && matchesTemplate(rule.selectorText)) {
         parts.push(rule.cssText);
-      } else if (rule instanceof CSSMediaRule && rule.conditionText.includes("print")) {
+      } else if (includePrintRules && rule instanceof CSSMediaRule && rule.conditionText.includes("print")) {
         for (const inner of Array.from(rule.cssRules)) {
           if (inner instanceof CSSStyleRule && matchesTemplate(inner.selectorText)) {
             parts.push(inner.cssText);
@@ -36,8 +38,21 @@ function collectTemplateCss(): string {
   return parts.join("\n");
 }
 
+// إعداد الصفحة لكل نموذج: حجم الورقة (بالملّيمتر) والهامش نفسه من كل الجهات.
+export type TemplatePage = {
+  cssSize: string;
+  widthMm: number;
+  heightMm: number;
+  margin: number;
+};
+
+// ورقة A4 عمودية: للمحاضر وخطابات الضمان.
+export const A4_TEMPLATE_PAGE: TemplatePage = { cssSize: "A4 portrait", widthMm: 210, heightMm: 297, margin: 12 };
+// ورقة A5 أفقية: سند القبض مصمم بارتفاع 148mm بالضبط.
+export const A5_LANDSCAPE_TEMPLATE_PAGE: TemplatePage = { cssSize: "A5 landscape", widthMm: 210, heightMm: 148, margin: 0 };
+
 // المستند الكامل كما يُطبع: نفس HTML لكل من الطباعة وإنشاء PDF للأرشيف.
-function buildTemplateHtml(sheetSelector: string): string | null {
+function buildTemplateHtml(sheetSelector: string, page: TemplatePage, includePrintRules = true): string | null {
   const sheet = document.querySelector<HTMLElement>(sheetSelector);
   if (!sheet) return null;
 
@@ -48,10 +63,10 @@ function buildTemplateHtml(sheetSelector: string): string | null {
 <title>&#8203;</title>
 <base href="${window.location.origin}/">
 <style>
-@page { size: A4; margin: 12mm; }
+@page { size: ${page.cssSize}; margin: ${page.margin}mm; }
 html, body { margin: 0; padding: 0; background: #fff; color: #111827; font-family: Tahoma, Arial, sans-serif; }
-body { width: 186mm; }
-${collectTemplateCss()}
+body { width: ${page.widthMm - page.margin * 2}mm; }
+${collectTemplateCss(includePrintRules)}
 </style>
 </head>
 <body>${sheet.outerHTML}</body>
@@ -72,8 +87,8 @@ function mountFrame(html: string, onLoad: (frame: HTMLIFrameElement) => void | P
   document.body.appendChild(frame);
 }
 
-export function printTemplateFrame(sheetSelector: string) {
-  const html = buildTemplateHtml(sheetSelector);
+export function printTemplateFrame(sheetSelector: string, page: TemplatePage = A4_TEMPLATE_PAGE) {
+  const html = buildTemplateHtml(sheetSelector, page);
   if (!html) return;
 
   mountFrame(
@@ -89,10 +104,6 @@ export function printTemplateFrame(sheetSelector: string) {
   );
 }
 
-// أبعاد صفحة A4 بالملّيمتر، والهامش نفسه في كل الصفحات (أعلى، أسفل، يمين، يسار).
-const PAGE_MARGIN_MM = 12;
-const PAGE_WIDTH_MM = 210;
-const PAGE_HEIGHT_MM = 297;
 // دقة الالتقاط (بكسل لكل بكسل CSS)، تُستخدم لحساب حدود الصفحات وقص الصورة.
 const CAPTURE_SCALE = 2;
 
@@ -133,9 +144,13 @@ export function pageEnds(points: number[], contentBottom: number, pageHeightPx: 
 }
 
 // يبني ملف PDF متعدد الصفحات من الصورة الملتقطة بهامش ثابت في كل صفحة.
-function buildPdfPages(canvas: HTMLCanvasElement, doc: Document, sheetSelector: string) {
-  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  const contentWidth = PAGE_WIDTH_MM - PAGE_MARGIN_MM * 2;
+function buildPdfPages(canvas: HTMLCanvasElement, doc: Document, sheetSelector: string, page: TemplatePage) {
+  const pdf = new jsPDF({
+    orientation: page.widthMm > page.heightMm ? "landscape" : "portrait",
+    unit: "mm",
+    format: [page.widthMm, page.heightMm],
+  });
+  const contentWidth = page.widthMm - page.margin * 2;
   const context = canvas.getContext("2d");
   if (!context) return pdf;
 
@@ -145,7 +160,7 @@ function buildPdfPages(canvas: HTMLCanvasElement, doc: Document, sheetSelector: 
   const cropWidth = Math.min(canvas.width - cropX, Math.round(bodyRect.width * CAPTURE_SCALE));
   const root = doc.querySelector<HTMLElement>(sheetSelector) ?? doc.body;
   const { points, contentBottom } = collectBreakPoints(root, doc.body, CAPTURE_SCALE);
-  const pageHeightPx = Math.floor((cropWidth * (PAGE_HEIGHT_MM - PAGE_MARGIN_MM * 2)) / contentWidth);
+  const pageHeightPx = Math.floor((cropWidth * (page.heightMm - page.margin * 2)) / contentWidth);
   const ends = pageEnds(points, Math.min(contentBottom || canvas.height, canvas.height), pageHeightPx);
 
   let start = 0;
@@ -157,7 +172,7 @@ function buildPdfPages(canvas: HTMLCanvasElement, doc: Document, sheetSelector: 
     slice.getContext("2d")?.drawImage(canvas, cropX, start, cropWidth, rows, 0, 0, cropWidth, rows);
     if (index > 0) pdf.addPage();
     const height = (rows * contentWidth) / cropWidth;
-    pdf.addImage(slice.toDataURL("image/jpeg", 0.92), "JPEG", PAGE_MARGIN_MM, PAGE_MARGIN_MM, contentWidth, height);
+    pdf.addImage(slice.toDataURL("image/jpeg", 0.92), "JPEG", page.margin, page.margin, contentWidth, height);
     start = end;
   });
   return pdf;
@@ -165,8 +180,12 @@ function buildPdfPages(canvas: HTMLCanvasElement, doc: Document, sheetSelector: 
 
 // ينشئ ملف PDF من المستند نفسه (بدون ترويسة المتصفح)، لحفظه في أرشيف النماذج.
 // الصورة تُقسَّم على عدة صفحات A4 عند الحاجة.
-export function captureTemplatePdf(sheetSelector: string): Promise<Blob | null> {
-  const html = buildTemplateHtml(sheetSelector);
+export function captureTemplatePdf(
+  sheetSelector: string,
+  page: TemplatePage = A4_TEMPLATE_PAGE,
+  includePrintRules = true,
+): Promise<Blob | null> {
+  const html = buildTemplateHtml(sheetSelector, page, includePrintRules);
   if (!html) return Promise.resolve(null);
 
   return new Promise((resolve) => {
@@ -183,7 +202,7 @@ export function captureTemplatePdf(sheetSelector: string): Promise<Blob | null> 
             useCORS: true,
             windowWidth: 794,
           });
-          const pdf = buildPdfPages(canvas, doc, sheetSelector);
+          const pdf = buildPdfPages(canvas, doc, sheetSelector, page);
           resolve(pdf.output("blob"));
         } catch {
           resolve(null);

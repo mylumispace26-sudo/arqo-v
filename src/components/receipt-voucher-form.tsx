@@ -5,7 +5,7 @@ import { OptionalImage } from "@/components/optional-image";
 import { saveReceiptVoucher, updateReceiptVoucher } from "@/app/templates/receipt-voucher/actions";
 import { amountInWords } from "@/lib/quotes/amount-words";
 import { archiveTemplatePdf } from "@/lib/templates/archive-files";
-import { printTemplateFrame } from "@/lib/templates/print-frame";
+import { A5_LANDSCAPE_TEMPLATE_PAGE, printTemplateFrame } from "@/lib/templates/print-frame";
 
 type Company = {
   nameAr: string;
@@ -87,6 +87,7 @@ export function ReceiptVoucherForm({
         documentType: "receipt_voucher",
         documentId,
         sheetSelector: ".receipt-print-area",
+        page: A5_LANDSCAPE_TEMPLATE_PAGE,
       });
       setPending(false);
       if (archived.error) {
@@ -94,7 +95,7 @@ export function ReceiptVoucherForm({
       } else {
         setNotice(`تم حفظ نسخة PDF في أرشيف النماذج (نسخة ${archived.revision}).`);
       }
-      printTemplateFrame(".receipt-print-area");
+      printTemplateFrame(".receipt-print-area", A5_LANDSCAPE_TEMPLATE_PAGE);
     }, 120);
   }
 

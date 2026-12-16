@@ -1,7 +1,7 @@
 // حفظ نسخة PDF من كل مستند صادر في أرشيف النماذج، وفتحها لاحقًا.
 // كل حفظ أو تعديل ينشئ نسخة (revision) جديدة، والنسخ السابقة تبقى كما هي.
 
-import { captureTemplatePdf } from "@/lib/templates/print-frame";
+import { A4_TEMPLATE_PAGE, captureTemplatePdf, type TemplatePage } from "@/lib/templates/print-frame";
 import { createClient } from "@/lib/supabase/client";
 
 export type ArchiveDocumentType = "receipt_voucher" | "delivery_receipt" | "warranty_letter";
@@ -13,13 +13,16 @@ export async function archiveTemplatePdf({
   documentType,
   documentId,
   sheetSelector,
+  page = A4_TEMPLATE_PAGE,
 }: {
   organizationId: string;
   documentType: ArchiveDocumentType;
   documentId: string;
   sheetSelector: string;
+  page?: TemplatePage;
 }): Promise<{ error?: string; revision?: number }> {
-  const pdf = await captureTemplatePdf(sheetSelector);
+  // نسخة الأرشيف تُلتقط بقواعد الشاشة (المعاينة نفسها)، لا بقواعد الطباعة التي تُفرغ الصورة.
+  const pdf = await captureTemplatePdf(sheetSelector, page, false);
   if (!pdf) {
     return { error: "تعذر إنشاء ملف PDF للنموذج. تم حفظ البيانات لكن لم يُحفظ الملف في الأرشيف." };
   }
