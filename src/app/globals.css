@@ -9353,19 +9353,21 @@ body:has(.app-shell) > .theme-toggle {
     page-break-inside: avoid;
   }
 
-  /* يمكن تقسيم الحاويات بين الصفحات، بينما تبقى عناصرها وحدود الجدول سليمة؛
-     منع تقسيم الحاوية بالكامل يترك فراغًا كبيرًا في نهاية الصفحة. */
+  /* ربط الإجماليات بآخر بند يمنع بقاء صفحة شبه فارغة؛ إن لم تتسع الصفحة،
+     ينتقل آخر بند مع الإجماليات بدل أن تنفصل عنهما. */
   .qp-document .qp-summary {
     margin-top: 6px !important;
-    break-inside: auto;
-    page-break-inside: auto;
+    break-before: avoid-page !important;
+    break-inside: avoid-page !important;
+    page-break-before: avoid !important;
+    page-break-inside: avoid !important;
   }
 
   .qp-document .qp-footer-grid {
     gap: 8px !important;
     margin-top: 8px !important;
-    break-inside: auto;
-    page-break-inside: auto;
+    break-inside: avoid-page !important;
+    page-break-inside: avoid !important;
   }
 
   .qp-document .qp-signature {
