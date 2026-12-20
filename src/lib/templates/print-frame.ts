@@ -180,6 +180,48 @@ function buildPdfPages(canvas: HTMLCanvasElement, doc: Document, sheetSelector: 
 
 // ينشئ ملف PDF من المستند نفسه (بدون ترويسة المتصفح)، لحفظه في أرشيف النماذج.
 // الصورة تُقسَّم على عدة صفحات A4 عند الحاجة.
+// الألوان الحديثة مثل color-mix تُعاد من المتصفح بصيغة color(srgb ...)، وhtml2canvas لا يفهمها فيفشل الالتقاط.
+// نحوّلها إلى rgb/rgba قبل الالتقاط، ولا تتأثر الطباعة لأنها تحدث داخل الإطار المعزول فقط.
+const COLOR_PROPERTIES = [
+  "color",
+  "background-color",
+  "border-top-color",
+  "border-right-color",
+  "border-bottom-color",
+  "border-left-color",
+  "outline-color",
+  "text-decoration-color",
+  "column-rule-color",
+  "fill",
+  "stroke",
+  "box-shadow",
+  "text-shadow",
+];
+const SRGB_COLOR = /color\(srgb\s+([-\d.e]+)\s+([-\d.e]+)\s+([-\d.e]+)(?:\s*\/\s*([-\d.e]+%?))?\)/gi;
+
+export function srgbColorsToRgb(value: string): string {
+  return value.replace(SRGB_COLOR, (_match, r: string, g: string, b: string, a?: string) => {
+    const channel = (n: string) => Math.round(Math.min(1, Math.max(0, Number(n))) * 255);
+    const rgb = `${channel(r)}, ${channel(g)}, ${channel(b)}`;
+    if (a === undefined) return `rgb(${rgb})`;
+    const alpha = a.endsWith("%") ? Number(a.slice(0, -1)) / 100 : Number(a);
+    return `rgba(${rgb}, ${Math.min(1, Math.max(0, alpha))})`;
+  });
+}
+
+function normalizeColorsForCapture(doc: Document) {
+  const view = doc.defaultView;
+  if (!view) return;
+  for (const element of Array.from(doc.querySelectorAll<HTMLElement>("*"))) {
+    const style = view.getComputedStyle(element);
+    for (const property of COLOR_PROPERTIES) {
+      const value = style.getPropertyValue(property);
+      if (!value.includes("color(")) continue;
+      element.style.setProperty(property, srgbColorsToRgb(value), "important");
+    }
+  }
+}
+
 export function captureTemplatePdf(
   sheetSelector: string,
   page: TemplatePage = A4_TEMPLATE_PAGE,
@@ -196,6 +238,7 @@ export function captureTemplatePdf(
           const doc = frame.contentDocument;
           if (!doc?.body) return resolve(null);
           await doc.fonts?.ready;
+          normalizeColorsForCapture(doc);
           const canvas = await html2canvas(doc.body, {
             scale: CAPTURE_SCALE,
             backgroundColor: "#ffffff",
