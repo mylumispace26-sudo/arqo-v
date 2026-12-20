@@ -6428,9 +6428,7 @@ html[data-theme="dark"] .assistant-sources a {
     max-width: none;
   }
 
-  .qp-items tr,
-  .qp-footer-grid,
-  .qp-summary {
+  .qp-items tr {
     break-inside: avoid;
   }
 }
@@ -9300,6 +9298,26 @@ body:has(.app-shell) > .theme-toggle {
     margin-inline: auto !important;
   }
 
+  .qp-document .qp-letterhead {
+    padding: 8px 10px !important;
+  }
+
+  .qp-document .qp-logo img,
+  .qp-document .qp-logo-mark {
+    width: 44px !important;
+    height: 44px !important;
+  }
+
+  .qp-document .qp-title {
+    margin: 10px 0 6px !important;
+  }
+
+  .qp-document .qp-meta {
+    gap: 8px !important;
+    margin-bottom: 8px !important;
+    padding: 7px 10px !important;
+  }
+
   .qp-document .qp-items {
     width: 100% !important;
     table-layout: fixed;
@@ -9317,13 +9335,13 @@ body:has(.app-shell) > .theme-toggle {
 
   .qp-document .qp-items th,
   .qp-document .qp-items td {
-    padding: 4px 5px !important;
+    padding: 3px 5px !important;
   }
 
   .qp-document .qp-items td.qp-col-image img {
     width: 100%;
-    max-width: 112px;
-    height: 88px;
+    max-width: 76px;
+    height: 54px;
   }
 
   .qp-document .qp-items thead {
@@ -9335,22 +9353,26 @@ body:has(.app-shell) > .theme-toggle {
     page-break-inside: avoid;
   }
 
-  /* كل كتلة لا تنقسم داخليًا، لكن لا تُربط بالكتلة التالية: الإجماليات تبقى في الصفحة إن اتسعت */
+  /* يمكن تقسيم الحاويات بين الصفحات، بينما تبقى عناصرها وحدود الجدول سليمة؛
+     منع تقسيم الحاوية بالكامل يترك فراغًا كبيرًا في نهاية الصفحة. */
   .qp-document .qp-summary {
-    break-inside: avoid-page;
-    page-break-inside: avoid;
+    margin-top: 6px !important;
+    break-inside: auto;
+    page-break-inside: auto;
   }
 
   .qp-document .qp-footer-grid {
-    break-inside: avoid-page;
-    page-break-inside: avoid;
+    gap: 8px !important;
+    margin-top: 8px !important;
+    break-inside: auto;
+    page-break-inside: auto;
   }
 
   .qp-document .qp-signature {
     break-inside: avoid-page;
-    break-before: avoid-page;
+    break-before: auto;
     page-break-inside: avoid;
-    page-break-before: avoid;
+    page-break-before: auto;
   }
 }
 
