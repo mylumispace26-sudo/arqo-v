@@ -66,6 +66,10 @@ function buildTemplateHtml(sheetSelector: string, page: TemplatePage, includePri
 @page { size: ${page.cssSize}; margin: ${page.margin}mm; }
 html, body { margin: 0; padding: 0; background: #fff; color: #111827; font-family: Tahoma, Arial, sans-serif; }
 body { width: ${page.widthMm - page.margin * 2}mm; }
+/* إعادة الضبط نفسها التي يطبقها التطبيق (Tailwind)، وإلا تتجاوز الحشوات والحدود عرض الصفحة في الصورة */
+*, *::before, *::after { box-sizing: border-box; }
+table { border-collapse: collapse; border-spacing: 0; }
+img { max-width: 100%; }
 ${collectTemplateCss(includePrintRules)}
 </style>
 </head>
@@ -111,17 +115,36 @@ const CAPTURE_SCALE = 2;
 // القطع يحدث عند هذه الحدود فقط، فلا تُقطع صفحة الصف أو الكتلة في منتصفها.
 function collectBreakPoints(root: HTMLElement, body: HTMLElement, pxPerCss: number) {
   const origin = body.getBoundingClientRect().top;
-  const nodes: HTMLElement[] = [root, ...Array.from(root.children) as HTMLElement[], ...Array.from(root.querySelectorAll<HTMLElement>("tr"))];
+  const blocks = [root, ...Array.from(root.children) as HTMLElement[]];
+  const rows = Array.from(root.querySelectorAll<HTMLElement>("tr"));
+  const toPoint = (node: HTMLElement) => Math.round((node.getBoundingClientRect().bottom - origin) * pxPerCss);
+  const visible = (node: HTMLElement) => node.getBoundingClientRect().height > 0;
   const points = new Set<number>();
   let contentBottom = 0;
-  for (const node of nodes) {
-    const rect = node.getBoundingClientRect();
-    if (rect.height === 0) continue;
-    const end = Math.round((rect.bottom - origin) * pxPerCss);
+  for (const node of blocks.filter(visible)) {
+    const end = toPoint(node);
     points.add(end);
     contentBottom = Math.max(contentBottom, end);
   }
-  return { points: [...points].sort((a, b) => a - b), contentBottom };
+  const rowPoints = rows.filter(visible).map(toPoint).sort((a, b) => a - b);
+  for (const end of rowPoints) points.add(end);
+  return { points: [...points].sort((a, b) => a - b), rowPoints, contentBottom };
+}
+
+// إن انتهت الصفحة الأخيرة بالإجماليات وحدها (بلا أي صف من الجدول)، يُنقل آخر صف إليها
+// حتى لا تبقى الإجماليات منفصلة عن البنود في صفحة مستقلة.
+export function keepLastRowWithTotals(ends: number[], rowPoints: number[]): number[] {
+  const result = [...ends];
+  if (result.length < 2) return result;
+  const last = result.length - 1;
+  const lastStart = result[last - 1];
+  if (rowPoints.some((point) => point > lastStart && point <= result[last])) return result;
+  const segmentStart = last >= 2 ? result[last - 2] : 0;
+  const candidates = rowPoints.filter((point) => point > segmentStart && point < lastStart);
+  // القطع عند الصف قبل الأخير، فيبقى الأخير مع الإجماليات في الصفحة التالية.
+  if (candidates.length < 2) return result;
+  result[last - 1] = candidates[candidates.length - 2];
+  return result;
 }
 
 // يحدد نهايات الصفحات: أكبر حد للكتل يقع داخل ارتفاع الصفحة، وإن لم يوجد (كتلة أطول من صفحة) يُقطع عند الارتفاع.
@@ -159,9 +182,12 @@ function buildPdfPages(canvas: HTMLCanvasElement, doc: Document, sheetSelector: 
   const cropX = Math.max(0, Math.round(bodyRect.left * CAPTURE_SCALE));
   const cropWidth = Math.min(canvas.width - cropX, Math.round(bodyRect.width * CAPTURE_SCALE));
   const root = doc.querySelector<HTMLElement>(sheetSelector) ?? doc.body;
-  const { points, contentBottom } = collectBreakPoints(root, doc.body, CAPTURE_SCALE);
+  const { points, rowPoints, contentBottom } = collectBreakPoints(root, doc.body, CAPTURE_SCALE);
   const pageHeightPx = Math.floor((cropWidth * (page.heightMm - page.margin * 2)) / contentWidth);
-  const ends = pageEnds(points, Math.min(contentBottom || canvas.height, canvas.height), pageHeightPx);
+  const ends = keepLastRowWithTotals(
+    pageEnds(points, Math.min(contentBottom || canvas.height, canvas.height), pageHeightPx),
+    rowPoints,
+  );
 
   let start = 0;
   ends.forEach((end, index) => {

@@ -9292,8 +9292,9 @@ body:has(.app-shell) > .theme-toggle {
     min-width: 0 !important;
   }
 
+  /* عرض الوثيقة يتبع عرض منطقة الطباعة (186mm داخل A4 بهوامش 12mm)، لا عرضًا ثابتًا أكبر منها */
   .qp-document {
-    width: 190mm !important;
+    width: 100% !important;
     max-width: none !important;
     margin-inline: auto !important;
   }
