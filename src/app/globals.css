@@ -9268,9 +9268,10 @@ body:has(.app-shell) > .theme-toggle {
     background: #fff !important;
   }
 
+  /* الهامش من @page نفسها ليتكرر في كل صفحة (padding لا يتكرر عند انتقال المستند لصفحة جديدة) */
   @page quote-document {
     size: A4;
-    margin: 0;
+    margin: 12mm;
   }
 
   .app-content > .qp-document {
@@ -9278,17 +9279,17 @@ body:has(.app-shell) > .theme-toggle {
     width: 100% !important;
     max-width: none !important;
     margin: 0 !important;
-    padding: 12mm !important;
+    padding: 0 !important;
     border: 0 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
     background: #fff !important;
   }
 
-  /* عرض ورقة A4 ثابت في الطباعة، فلا تتأثر الوثيقة بعرض شاشة الهاتف عند حفظها كـ PDF */
+  /* عرض منطقة الطباعة الثابت داخل A4 بهوامش 12mm (210 - 24 = 186mm)، فلا تتأثر الوثيقة بعرض شاشة الهاتف */
   html,
   body {
-    width: 210mm !important;
+    width: 186mm !important;
     min-width: 0 !important;
   }
 
@@ -9334,18 +9335,15 @@ body:has(.app-shell) > .theme-toggle {
     page-break-inside: avoid;
   }
 
+  /* كل كتلة لا تنقسم داخليًا، لكن لا تُربط بالكتلة التالية: الإجماليات تبقى في الصفحة إن اتسعت */
   .qp-document .qp-summary {
     break-inside: avoid-page;
-    break-after: avoid-page;
     page-break-inside: avoid;
-    page-break-after: avoid;
   }
 
   .qp-document .qp-footer-grid {
     break-inside: avoid-page;
-    break-before: avoid-page;
     page-break-inside: avoid;
-    page-break-before: avoid;
   }
 
   .qp-document .qp-signature {
