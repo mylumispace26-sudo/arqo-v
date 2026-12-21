@@ -82,8 +82,9 @@ export async function renderPagePdf({ url, cookie, selector, marginMm }: PagePdf
     const page = await browser.newPage();
     await page.setViewport({ width: 794, height: 1123 });
     if (cookie) await page.setExtraHTTPHeaders({ cookie });
-    await page.goto(url, { waitUntil: "networkidle0", timeout: 30_000 });
-    const found = await page.waitForSelector(selector, { timeout: 10_000 }).then(() => true, () => false);
+    // لا ننتظر networkidle لأن صفحات التطبيق قد تُبقي اتصالات مفتوحة، بل ننتظر المستند ثم ظهور العرض نفسه
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    const found = await page.waitForSelector(selector, { timeout: 20_000 }).then(() => true, () => false);
     if (!found) return null;
 
     await page.evaluate(async () => {
