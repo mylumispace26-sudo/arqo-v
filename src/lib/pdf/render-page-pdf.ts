@@ -1,0 +1,102 @@
+// ينشئ ملف PDF من صفحة التطبيق نفسها عبر متصفح Chrome على السيرفر.
+// الصفحة تُفتح بجلسة المستخدم (نفس الكوكيز)، فتطبّق صلاحيات العرض نفسها، ويكون الناتج مطابقًا للمعاينة حرفيًا.
+import chromium from "@sparticuz/chromium";
+import puppeteer, { type Browser } from "puppeteer-core";
+
+const WINDOWS_CHROME_PATHS = [
+  "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+  "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+];
+
+async function findExecutable(): Promise<string> {
+  if (process.env.CHROME_EXECUTABLE_PATH) return process.env.CHROME_EXECUTABLE_PATH;
+  if (process.platform === "win32") {
+    const fs = await import("node:fs");
+    const found = WINDOWS_CHROME_PATHS.find((path) => fs.existsSync(path));
+    if (found) return found;
+    throw new Error("لم يُعثر على Chrome أو Edge. عيّن CHROME_EXECUTABLE_PATH.");
+  }
+  return chromium.executablePath();
+}
+
+async function launchBrowser(): Promise<Browser> {
+  const executablePath = await findExecutable();
+  const serverless = !process.env.CHROME_EXECUTABLE_PATH && process.platform !== "win32";
+  return puppeteer.launch({
+    executablePath,
+    args: serverless ? chromium.args : ["--no-sandbox"],
+    headless: true,
+    defaultViewport: { width: 794, height: 1123 },
+  });
+}
+
+// يُخفي كل ما حول المستند (القائمة الجانبية والترويسة والأزرار)، ويترك المستند بعرض الورقة الكامل.
+// نفس الفكرة التي تعمل بها الطباعة في التطبيق، لكن هنا تُطبَّق على الصفحة الحقيقية.
+function isolateDocument(selector: string) {
+  const article = document.querySelector<HTMLElement>(selector);
+  if (!article) return false;
+  for (let el: HTMLElement | null = article; el && el !== document.body; el = el.parentElement) {
+    for (const sibling of Array.from(el.parentElement?.children ?? [])) {
+      if (sibling !== el) (sibling as HTMLElement).style.setProperty("display", "none", "important");
+    }
+  }
+  const keep = (el: HTMLElement) => {
+    el.style.setProperty("display", "block", "important");
+    el.style.setProperty("width", "100%", "important");
+    el.style.setProperty("max-width", "none", "important");
+    el.style.setProperty("min-height", "0", "important");
+    el.style.setProperty("margin", "0", "important");
+    el.style.setProperty("padding", "0", "important");
+    el.style.setProperty("background", "#fff", "important");
+    el.style.setProperty("box-shadow", "none", "important");
+  };
+  for (let el: HTMLElement | null = article; el && el !== document.body; el = el.parentElement) keep(el);
+  keep(document.body);
+  article.style.setProperty("zoom", "1", "important");
+  article.style.setProperty("border", "0", "important");
+  article.style.setProperty("border-radius", "0", "important");
+  return true;
+}
+
+export type PagePdfOptions = {
+  url: string;
+  cookie?: string;
+  selector: string;
+  marginMm: number;
+  filename?: string;
+};
+
+// يعيد بيانات PDF، أو null إذا لم يظهر المستند (غير موجود أو بلا صلاحية).
+export async function renderPagePdf({ url, cookie, selector, marginMm }: PagePdfOptions): Promise<Buffer | null> {
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage();
+    if (cookie) await page.setExtraHTTPHeaders({ cookie });
+    await page.goto(url, { waitUntil: "networkidle0", timeout: 30_000 });
+    const found = await page.waitForSelector(selector, { timeout: 10_000 }).then(() => true, () => false);
+    if (!found) return null;
+
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await Promise.all(
+        Array.from(document.images).map((img) => img.complete
+          ? null
+          : new Promise((resolve) => { img.onload = resolve; img.onerror = resolve; })),
+      );
+    });
+    await page.evaluate(isolateDocument, selector);
+    await page.addStyleTag({ content: "body::before, body::after { display: none !important; }" });
+    await page.emulateMediaType("screen");
+    await page.evaluate(() => document.fonts.ready);
+
+    const pdf = await page.pdf({
+      format: "A4",
+      printBackground: true,
+      margin: { top: `${marginMm}mm`, right: `${marginMm}mm`, bottom: `${marginMm}mm`, left: `${marginMm}mm` },
+    });
+    return Buffer.from(pdf);
+  } finally {
+    await browser.close();
+  }
+}

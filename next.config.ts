@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // Chromium وpuppeteer يحتاجان ملفات تشغيل تُحمَّل من المجلد نفسه، فلا تُدمج في الحزمة (لتوليد PDF لعروض الأسعار)
+  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
   partialPrefetching: true,
   experimental: {
     serverActions: {
