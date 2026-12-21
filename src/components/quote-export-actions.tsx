@@ -25,7 +25,7 @@ export function QuoteExportActions({
     setDownloading(true);
     setDownloadError("");
     try {
-      const blob = await captureTemplatePdf(".qp-document", A4_TEMPLATE_PAGE, false);
+      const blob = await captureTemplatePdf(".qp-document", A4_TEMPLATE_PAGE);
       if (!blob) {
         setDownloadError("تعذر إنشاء ملف PDF، حاول مرة أخرى.");
         return;

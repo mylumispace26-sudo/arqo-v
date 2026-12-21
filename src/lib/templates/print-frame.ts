@@ -223,6 +223,26 @@ const COLOR_PROPERTIES = [
   "box-shadow",
   "text-shadow",
 ];
+const CAPTURE_PROPERTIES = [
+  "background",
+  "background-color",
+  "background-image",
+  "border",
+  "border-top",
+  "border-right",
+  "border-bottom",
+  "border-left",
+  "color",
+  "font",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "line-height",
+  "letter-spacing",
+  "text-align",
+  "text-shadow",
+  "box-shadow",
+];
 const SRGB_COLOR = /color\(srgb\s+([-\d.e]+)\s+([-\d.e]+)\s+([-\d.e]+)(?:\s*\/\s*([-\d.e]+%?))?\)/gi;
 
 export function srgbColorsToRgb(value: string): string {
@@ -235,17 +255,32 @@ export function srgbColorsToRgb(value: string): string {
   });
 }
 
-function normalizeColorsForCapture(doc: Document) {
+function freezeStylesForCapture(doc: Document) {
   const view = doc.defaultView;
   if (!view) return;
   for (const element of Array.from(doc.querySelectorAll<HTMLElement>("*"))) {
-    const style = view.getComputedStyle(element);
+    const computed = view.getComputedStyle(element);
+    for (const property of CAPTURE_PROPERTIES) {
+      const value = computed.getPropertyValue(property);
+      if (value) element.style.setProperty(property, value, "important");
+    }
     for (const property of COLOR_PROPERTIES) {
-      const value = style.getPropertyValue(property);
-      if (!value.includes("color(")) continue;
-      element.style.setProperty(property, srgbColorsToRgb(value), "important");
+      const value = computed.getPropertyValue(property);
+      if (value.includes("color(")) element.style.setProperty(property, srgbColorsToRgb(value), "important");
     }
   }
+}
+
+async function waitForImages(doc: Document) {
+  const images = Array.from(doc.images);
+  await Promise.all(
+    images.map((image) => image.complete
+      ? Promise.resolve()
+      : new Promise<void>((resolve) => {
+          image.addEventListener("load", () => resolve(), { once: true });
+          image.addEventListener("error", () => resolve(), { once: true });
+        })),
+  );
 }
 
 export function captureTemplatePdf(
@@ -264,7 +299,8 @@ export function captureTemplatePdf(
           const doc = frame.contentDocument;
           if (!doc?.body) return resolve(null);
           await doc.fonts?.ready;
-          normalizeColorsForCapture(doc);
+          await waitForImages(doc);
+          freezeStylesForCapture(doc);
           const canvas = await html2canvas(doc.body, {
             scale: CAPTURE_SCALE,
             backgroundColor: "#ffffff",
