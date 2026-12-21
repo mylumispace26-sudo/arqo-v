@@ -9274,7 +9274,7 @@ body:has(.app-shell) > .theme-toggle {
 
   .app-content > .qp-document {
     page: quote-document;
-    width: 100% !important;
+    width: 117.65% !important;
     max-width: none !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -9293,9 +9293,10 @@ body:has(.app-shell) > .theme-toggle {
 
   /* عرض الوثيقة يتبع عرض منطقة الطباعة (186mm داخل A4 بهوامش 12mm)، لا عرضًا ثابتًا أكبر منها */
   .qp-document {
-    width: 100% !important;
+    width: 117.65% !important;
     max-width: none !important;
     margin-inline: auto !important;
+    zoom: 0.85;
   }
 
   .qp-document .qp-letterhead {
@@ -9353,14 +9354,13 @@ body:has(.app-shell) > .theme-toggle {
     page-break-inside: avoid;
   }
 
-  /* ربط الإجماليات بآخر بند يمنع بقاء صفحة شبه فارغة؛ إن لم تتسع الصفحة،
-     ينتقل آخر بند مع الإجماليات بدل أن تنفصل عنهما. */
+  /* القياس الأصغر يضم المستند الكامل في الصفحة، بينما تبقى صفوف الجدول سليمة. */
   .qp-document .qp-summary {
     margin-top: 6px !important;
-    break-before: avoid-page !important;
-    break-inside: avoid-page !important;
-    page-break-before: avoid !important;
-    page-break-inside: avoid !important;
+    break-before: auto !important;
+    break-inside: auto !important;
+    page-break-before: auto !important;
+    page-break-inside: auto !important;
   }
 
   .qp-document .qp-footer-grid {
