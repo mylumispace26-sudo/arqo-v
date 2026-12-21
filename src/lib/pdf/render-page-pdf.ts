@@ -23,9 +23,18 @@ async function findExecutable(): Promise<string> {
 async function launchBrowser(): Promise<Browser> {
   const executablePath = await findExecutable();
   const serverless = !process.env.CHROME_EXECUTABLE_PATH && process.platform !== "win32";
+  // على السيرفر تُستخدم الإعدادات التي توصي بها مكتبة @sparticuz/chromium (وضع headless ومقاس الشاشة الخاصين بها)
+  if (serverless) {
+    return puppeteer.launch({
+      executablePath,
+      args: chromium.args,
+      headless: chromium.headless,
+      defaultViewport: chromium.defaultViewport,
+    });
+  }
   return puppeteer.launch({
     executablePath,
-    args: serverless ? chromium.args : ["--no-sandbox"],
+    args: ["--no-sandbox"],
     headless: true,
     defaultViewport: { width: 794, height: 1123 },
   });

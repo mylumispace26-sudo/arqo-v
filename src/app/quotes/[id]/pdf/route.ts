@@ -24,7 +24,8 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/quotes/[id]/
       selector: ".qp-document",
       marginMm: 14,
     });
-  } catch {
+  } catch (error) {
+    console.error("quote-pdf: render failed", error);
     return NextResponse.json({ error: "تعذر إنشاء ملف PDF، حاول مرة أخرى." }, { status: 500 });
   }
   if (!pdf) return NextResponse.json({ error: "العرض غير موجود أو لا تملك صلاحية الوصول إليه." }, { status: 404 });
