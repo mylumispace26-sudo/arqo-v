@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   deploymentId: process.env.VERCEL_DEPLOYMENT_ID,
   // Chromium وpuppeteer يحتاجان ملفات تشغيل تُحمَّل من المجلد نفسه، فلا تُدمج في الحزمة (لتوليد PDF لعروض الأسعار)
   serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
+  // ملفات المتصفح (bin) لازم تنضم لنسخة راوت PDF على Vercel، وإلا لا يشتغل التوليد
+  outputFileTracingIncludes: {
+    "/quotes/\\[id\\]/pdf": ["./node_modules/@sparticuz/chromium/bin/**/*"],
+  },
   partialPrefetching: true,
   experimental: {
     serverActions: {
