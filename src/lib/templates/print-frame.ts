@@ -257,24 +257,15 @@ const COLOR_PROPERTIES = [
   "text-shadow",
 ];
 const CAPTURE_PROPERTIES = [
-  "background",
   "background-color",
   "background-image",
-  "border",
-  "border-top",
-  "border-right",
-  "border-bottom",
-  "border-left",
   "color",
-  "font",
   "font-family",
   "font-size",
   "font-weight",
   "line-height",
   "letter-spacing",
   "text-align",
-  "text-shadow",
-  "box-shadow",
 ];
 const SRGB_COLOR = /color\(srgb\s+([-\d.e]+)\s+([-\d.e]+)\s+([-\d.e]+)(?:\s*\/\s*([-\d.e]+%?))?\)/gi;
 
