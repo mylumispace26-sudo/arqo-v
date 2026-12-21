@@ -86,7 +86,30 @@ export async function renderPagePdf({ url, cookie, selector, marginMm }: PagePdf
       );
     });
     await page.evaluate(isolateDocument, selector);
-    await page.addStyleTag({ content: "body::before, body::after { display: none !important; }" });
+    await page.addStyleTag({
+      content: `
+        @page { size: A4; }
+        body::before, body::after { display: none !important; }
+        * {
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+          color-adjust: exact !important;
+        }
+        thead { display: table-header-group !important; }
+        .qp-items tr,
+        .qp-totals,
+        .qp-summary,
+        .qp-words,
+        .qp-footer-grid,
+        .qp-bank,
+        .qp-terms,
+        .qp-signature,
+        .qp-custom-footer {
+          break-inside: avoid !important;
+          page-break-inside: avoid !important;
+        }
+      `,
+    });
     await page.emulateMediaType("screen");
     await page.evaluate(() => document.fonts.ready);
 
