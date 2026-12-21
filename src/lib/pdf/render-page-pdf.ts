@@ -28,8 +28,7 @@ async function launchBrowser(): Promise<Browser> {
     return puppeteer.launch({
       executablePath,
       args: chromium.args,
-      headless: chromium.headless,
-      defaultViewport: chromium.defaultViewport,
+      headless: "shell",
     });
   }
   return puppeteer.launch({
@@ -81,6 +80,7 @@ export async function renderPagePdf({ url, cookie, selector, marginMm }: PagePdf
   const browser = await launchBrowser();
   try {
     const page = await browser.newPage();
+    await page.setViewport({ width: 794, height: 1123 });
     if (cookie) await page.setExtraHTTPHeaders({ cookie });
     await page.goto(url, { waitUntil: "networkidle0", timeout: 30_000 });
     const found = await page.waitForSelector(selector, { timeout: 10_000 }).then(() => true, () => false);
