@@ -167,7 +167,13 @@ export function pageEnds(points: number[], contentBottom: number, pageHeightPx: 
 }
 
 // يبني ملف PDF متعدد الصفحات من الصورة الملتقطة بهامش ثابت في كل صفحة.
-function buildPdfPages(canvas: HTMLCanvasElement, doc: Document, sheetSelector: string, page: TemplatePage) {
+function buildPdfPages(
+  canvas: HTMLCanvasElement,
+  doc: Document,
+  sheetSelector: string,
+  page: TemplatePage,
+  fitToPage: boolean,
+) {
   const pdf = new jsPDF({
     orientation: page.widthMm > page.heightMm ? "landscape" : "portrait",
     unit: "mm",
@@ -181,6 +187,28 @@ function buildPdfPages(canvas: HTMLCanvasElement, doc: Document, sheetSelector: 
   const bodyRect = doc.body.getBoundingClientRect();
   const cropX = Math.max(0, Math.round(bodyRect.left * CAPTURE_SCALE));
   const cropWidth = Math.min(canvas.width - cropX, Math.round(bodyRect.width * CAPTURE_SCALE));
+  if (fitToPage) {
+    const cropHeight = Math.min(canvas.height, Math.round((rootBottom(doc, sheetSelector) + 1) * CAPTURE_SCALE));
+    const availableWidth = page.widthMm - page.margin * 2;
+    const availableHeight = page.heightMm - page.margin * 2;
+    const scale = Math.min(availableWidth / cropWidth, availableHeight / cropHeight);
+    const width = cropWidth * scale;
+    const height = cropHeight * scale;
+    const image = document.createElement("canvas");
+    image.width = cropWidth;
+    image.height = cropHeight;
+    image.getContext("2d")?.drawImage(canvas, cropX, 0, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+    pdf.addImage(
+      image.toDataURL("image/jpeg", 0.94),
+      "JPEG",
+      page.margin + (availableWidth - width) / 2,
+      page.margin,
+      width,
+      height,
+    );
+    return pdf;
+  }
+
   const root = doc.querySelector<HTMLElement>(sheetSelector) ?? doc.body;
   const { points, rowPoints, contentBottom } = collectBreakPoints(root, doc.body, CAPTURE_SCALE);
   const pageHeightPx = Math.floor((cropWidth * (page.heightMm - page.margin * 2)) / contentWidth);
@@ -202,6 +230,11 @@ function buildPdfPages(canvas: HTMLCanvasElement, doc: Document, sheetSelector: 
     start = end;
   });
   return pdf;
+}
+
+function rootBottom(doc: Document, sheetSelector: string) {
+  const node = doc.querySelector<HTMLElement>(sheetSelector) ?? doc.body;
+  return node.getBoundingClientRect().bottom - doc.body.getBoundingClientRect().top;
 }
 
 // ينشئ ملف PDF من المستند نفسه (بدون ترويسة المتصفح)، لحفظه في أرشيف النماذج.
@@ -287,6 +320,7 @@ export function captureTemplatePdf(
   sheetSelector: string,
   page: TemplatePage = A4_TEMPLATE_PAGE,
   includePrintRules = true,
+  fitToPage = false,
 ): Promise<Blob | null> {
   const html = buildTemplateHtml(sheetSelector, page, includePrintRules);
   if (!html) return Promise.resolve(null);
@@ -307,7 +341,7 @@ export function captureTemplatePdf(
             useCORS: true,
             windowWidth: 794,
           });
-          const pdf = buildPdfPages(canvas, doc, sheetSelector, page);
+          const pdf = buildPdfPages(canvas, doc, sheetSelector, page, fitToPage);
           resolve(pdf.output("blob"));
         } catch {
           resolve(null);
