@@ -1,8 +1,8 @@
 "use client";
 
-import { Download, Mail, MessageCircle } from "lucide-react";
+import { Download, Mail, MessageCircle, Printer } from "lucide-react";
 import { useState } from "react";
-import { captureTemplatePdf } from "@/lib/templates/print-frame";
+import { A4_TEMPLATE_PAGE, captureTemplatePdf, printTemplateFrame } from "@/lib/templates/print-frame";
 
 // خيارات ما بعد التصدير. لا يُرسل شيء تلقائيًا: كل زر يفتح التطبيق المناسب ليرسل المستخدم بنفسه.
 // واتساب والبريد لا يقبلان مرفقًا من الرابط، لذلك تُرسل الرسالة مع رابط العرض؛ الملف يُحفظ بالزر الأول.
@@ -25,7 +25,7 @@ export function QuoteExportActions({
     setDownloading(true);
     setDownloadError("");
     try {
-      const blob = await captureTemplatePdf(".qp-document");
+      const blob = await captureTemplatePdf(".qp-document", A4_TEMPLATE_PAGE, false);
       if (!blob) {
         setDownloadError("تعذر إنشاء ملف PDF، حاول مرة أخرى.");
         return;
@@ -62,9 +62,17 @@ export function QuoteExportActions({
 
   return (
     <div className="quote-export-group" role="group" aria-label="خيارات العرض بعد التصدير">
+      <button
+        className="button quote-export-button"
+        onClick={() => printTemplateFrame(".qp-document")}
+        type="button"
+      >
+        <Printer size={16} aria-hidden="true" />
+        <span>طباعة</span>
+      </button>
       <button className="button button-primary quote-export-button" disabled={downloading} onClick={downloadPdf} type="button">
         <Download size={16} aria-hidden="true" />
-        <span>{downloading ? "جارٍ تجهيز الملف..." : "حفظ ملف PDF"}</span>
+        <span>{downloading ? "جارٍ تجهيز الملف..." : "تنزيل PDF"}</span>
       </button>
       {downloadError && <p className="form-message" role="alert">{downloadError}</p>}
       <button className="button quote-export-button" onClick={sendWhatsApp} type="button">
