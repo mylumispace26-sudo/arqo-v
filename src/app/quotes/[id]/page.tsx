@@ -262,6 +262,7 @@ export default async function QuoteDetailsPage({
         <Link className="quote-back-link" href="/quotes">← العودة للعروض</Link>
         <div>
           <QuoteExportActions
+            quoteId={id}
             customerEmail={document.customer_snapshot?.email ?? ""}
             customerName={document.customer_snapshot?.name ?? ""}
             customerPhone={document.customer_snapshot?.phone ?? ""}

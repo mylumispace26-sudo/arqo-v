@@ -2,35 +2,40 @@
 
 import { Download, Mail, MessageCircle, Printer } from "lucide-react";
 import { useState } from "react";
-import { A4_TEMPLATE_PAGE, captureTemplatePdf, printTemplateFrame } from "@/lib/templates/print-frame";
 
 // خيارات ما بعد التصدير. لا يُرسل شيء تلقائيًا: كل زر يفتح التطبيق المناسب ليرسل المستخدم بنفسه.
 // واتساب والبريد لا يقبلان مرفقًا من الرابط، لذلك تُرسل الرسالة مع رابط العرض؛ الملف يُحفظ بالزر الأول.
 export function QuoteExportActions({
+  quoteId,
   quoteNumber,
   customerName,
   customerEmail,
   customerPhone,
 }: {
+  quoteId: string;
   quoteNumber: string;
   customerName: string;
   customerEmail: string;
   customerPhone: string;
 }) {
+  // الملف يُولَّد من السيرفر من الصفحة نفسها، فيطابق المعاينة حرفيًا.
+  const pdfHref = `/quotes/${encodeURIComponent(quoteId)}/pdf?number=${encodeURIComponent(quoteNumber)}`;
+  const [printing, setPrinting] = useState(false);
   const [downloading, setDownloading] = useState(false);
-  const [downloadError, setDownloadError] = useState("");
+  const [exportError, setExportError] = useState("");
 
-  // ينزل ملف PDF مباشرة باسم العرض، دون فتح نافذة الطباعة في المتصفح.
+  // ينزل الملف مباشرة باسم العرض، بدون فتح نافذة الطباعة. عند الفشل تظهر رسالة الخطأ بدل ملف خاطئ.
   async function downloadPdf() {
     setDownloading(true);
-    setDownloadError("");
+    setExportError("");
     try {
-      const blob = await captureTemplatePdf(".qp-document", A4_TEMPLATE_PAGE, false, true);
-      if (!blob) {
-        setDownloadError("تعذر إنشاء ملف PDF، حاول مرة أخرى.");
+      const response = await fetch(pdfHref);
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        setExportError(data?.error ?? "تعذر تنزيل الملف، حاول مرة أخرى.");
         return;
       }
-      const url = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");
       link.href = url;
       link.download = `عرض-سعر-${quoteNumber.replace(/[\\/:*?"<>|\s]+/g, "-")}.pdf`;
@@ -38,8 +43,42 @@ export function QuoteExportActions({
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch {
+      setExportError("تعذر تنزيل الملف، حاول مرة أخرى.");
     } finally {
       setDownloading(false);
+    }
+  }
+
+  // الطباعة تستخدم الملف نفسه المولَّد من السيرفر، فتطابق التنزيل والمعاينة.
+  async function printPdf() {
+    setPrinting(true);
+    setExportError("");
+    try {
+      const response = await fetch(pdfHref);
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        setExportError(data?.error ?? "تعذر تجهيز الطباعة، حاول مرة أخرى.");
+        return;
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const frame = document.createElement("iframe");
+      frame.setAttribute("aria-hidden", "true");
+      frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+      frame.onload = () => {
+        frame.contentWindow?.focus();
+        frame.contentWindow?.print();
+        window.setTimeout(() => {
+          frame.remove();
+          URL.revokeObjectURL(url);
+        }, 60_000);
+      };
+      frame.src = url;
+      document.body.appendChild(frame);
+    } catch {
+      setExportError("تعذر تجهيز الطباعة، حاول مرة أخرى.");
+    } finally {
+      setPrinting(false);
     }
   }
 
@@ -64,17 +103,18 @@ export function QuoteExportActions({
     <div className="quote-export-group" role="group" aria-label="خيارات العرض بعد التصدير">
       <button
         className="button quote-export-button"
-        onClick={() => printTemplateFrame(".qp-document")}
+        disabled={printing}
+        onClick={printPdf}
         type="button"
       >
         <Printer size={16} aria-hidden="true" />
-        <span>طباعة</span>
+        <span>{printing ? "جارٍ تجهيز الطباعة..." : "طباعة"}</span>
       </button>
+      {exportError && <p className="form-message" role="alert">{exportError}</p>}
       <button className="button button-primary quote-export-button" disabled={downloading} onClick={downloadPdf} type="button">
         <Download size={16} aria-hidden="true" />
         <span>{downloading ? "جارٍ تجهيز الملف..." : "تنزيل PDF"}</span>
       </button>
-      {downloadError && <p className="form-message" role="alert">{downloadError}</p>}
       <button className="button quote-export-button" onClick={sendWhatsApp} type="button">
         <MessageCircle size={16} aria-hidden="true" />
         <span>إرسال عبر واتساب</span>
