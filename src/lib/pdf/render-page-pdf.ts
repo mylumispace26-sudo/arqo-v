@@ -101,9 +101,11 @@ export async function renderPagePdf({ url, cookie, selector, marginMm, onStage }
     // الخطوط: document.fonts.ready قد يعود قبل أن يطلب المتصفح الخط أصلًا (تبقى الأوجه unloaded)،
     // فتُطبع الحروف العربية بخط احتياطي بلا عربي على السيرفر. لذلك نحمّل كل وجه صراحة قبل الطباعة.
     const fonts = await page.evaluate(async (imageWaitMs) => {
-      const loading = await Promise.allSettled(Array.from(document.fonts, (face) => face.load()));
+      // وجه "Fallback" يعتمد على خط محلي (local()) مثل Arial، وغير متوفر على سيرفر Linux، وليس جزءًا من نص IBM Plex،
+      // لذلك لا يُشترط تحميله. الشرط على أوجه الخط الفعلية فقط.
+      const faces = Array.from(document.fonts).filter((face) => !face.family.endsWith("Fallback"));
+      const loading = await Promise.allSettled(faces.map((face) => face.load()));
       await document.fonts.ready;
-      const faces = Array.from(document.fonts);
       const summary = {
         faces: faces.length,
         loaded: faces.filter((face) => face.status === "loaded").length,
