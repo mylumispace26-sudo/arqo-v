@@ -2,6 +2,7 @@
 // الصفحة تُفتح بجلسة المستخدم (نفس الكوكيز)، فتطبّق صلاحيات العرض نفسها، ويكون الناتج مطابقًا للمعاينة حرفيًا.
 import chromium from "@sparticuz/chromium";
 import puppeteer, { type Browser } from "puppeteer-core";
+import { withDeadline } from "@/lib/pdf/deadline";
 
 const WINDOWS_CHROME_PATHS = [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -73,28 +74,65 @@ export type PagePdfOptions = {
   selector: string;
   marginMm: number;
   filename?: string;
+  // تشخيص: يستدعى عند كل مرحلة، بدون بيانات حساسة
+  onStage?: (name: string, details?: Record<string, unknown>) => void;
 };
 
+// السقف الكلي للتوليد، أقل من maxDuration للراوت (60 ثانية) حتى يعود الرد بخطأ مفهوم وسجل يحدد المرحلة.
+export const RENDER_BUDGET_MS = 50_000;
+// أقصى انتظار لكل صورة قبل المتابعة، حتى لا تعلّق صورة متعثرة التوليد كله.
+const IMAGE_WAIT_MS = 8_000;
+
 // يعيد بيانات PDF، أو null إذا لم يظهر المستند (غير موجود أو بلا صلاحية).
-export async function renderPagePdf({ url, cookie, selector, marginMm }: PagePdfOptions): Promise<Buffer | null> {
-  const browser = await launchBrowser();
+export async function renderPagePdf(options: PagePdfOptions): Promise<Buffer | null> {
+  let browser: Browser | undefined;
+  let current = "render:launch";
+  const stage = (name: string, details?: Record<string, unknown>) => {
+    current = name;
+    options.onStage?.(name, details);
+  };
   try {
+    return await withDeadline(renderWithBrowser(options, stage, (b) => { browser = b; }), RENDER_BUDGET_MS, () => current);
+  } finally {
+    await browser?.close().catch(() => undefined);
+  }
+}
+
+async function renderWithBrowser(
+  { url, cookie, selector, marginMm }: PagePdfOptions,
+  stage: (name: string, details?: Record<string, unknown>) => void,
+  keepBrowser: (browser: Browser) => void,
+): Promise<Buffer | null> {
+  stage("render:launch");
+  const browser = await launchBrowser();
+  keepBrowser(browser);
+  stage("render:launched");
+  {
     const page = await browser.newPage();
     await page.setViewport({ width: 794, height: 1123 });
     if (cookie) await page.setExtraHTTPHeaders({ cookie });
     // لا ننتظر networkidle لأن صفحات التطبيق قد تُبقي اتصالات مفتوحة، بل ننتظر المستند ثم ظهور العرض نفسه
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
-    const found = await page.waitForSelector(selector, { timeout: 20_000 }).then(() => true, () => false);
+    const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20_000 });
+    stage("render:loaded", { status: response?.status() ?? null, finalPath: new URL(page.url()).pathname });
+    const found = await page.waitForSelector(selector, { timeout: 15_000 }).then(() => true, () => false);
+    stage("render:document", { found, finalPath: new URL(page.url()).pathname });
     if (!found) return null;
 
-    await page.evaluate(async () => {
+    // الصور تُحمَّل بالكامل (حتى المؤجلة منها) مع مهلة لكل صورة، فلا يتعلق التوليد بصورة لا ترد
+    await page.evaluate(async (imageWaitMs) => {
       await document.fonts.ready;
-      await Promise.all(
-        Array.from(document.images).map((img) => img.complete
-          ? null
-          : new Promise((resolve) => { img.onload = resolve; img.onerror = resolve; })),
-      );
-    });
+      const settle = (img: HTMLImageElement) => {
+        img.loading = "eager";
+        if (img.complete) return Promise.resolve();
+        return new Promise<void>((resolve) => {
+          const done = () => resolve();
+          img.addEventListener("load", done, { once: true });
+          img.addEventListener("error", done, { once: true });
+          setTimeout(done, imageWaitMs);
+        });
+      };
+      await Promise.all(Array.from(document.images, settle));
+    }, IMAGE_WAIT_MS);
     await page.evaluate(isolateDocument, selector);
     await page.addStyleTag({
       content: `
@@ -122,14 +160,14 @@ export async function renderPagePdf({ url, cookie, selector, marginMm }: PagePdf
     });
     await page.emulateMediaType("screen");
     await page.evaluate(() => document.fonts.ready);
+    stage("render:prepared");
 
     const pdf = await page.pdf({
       format: "A4",
       printBackground: true,
       margin: { top: `${marginMm}mm`, right: `${marginMm}mm`, bottom: `${marginMm}mm`, left: `${marginMm}mm` },
     });
+    stage("render:pdf", { bytes: pdf.length });
     return Buffer.from(pdf);
-  } finally {
-    await browser.close();
   }
 }

@@ -6,19 +6,50 @@ import { useState } from "react";
 // خيارات ما بعد التصدير. لا يُرسل شيء تلقائيًا: كل زر يفتح التطبيق المناسب ليرسل المستخدم بنفسه.
 // واتساب والبريد لا يقبلان مرفقًا من الرابط، لذلك تُرسل الرسالة مع رابط العرض؛ الملف يُحفظ بزر التنزيل.
 
-type PdfResult = { blob: Blob } | { error: string };
+type PdfResult = { blob: Blob } | { error: string; reference: string };
+
+// سجلات تشخيصية في Console المتصفح: مرحلة واحدة لكل سطر، ومعرّف العملية نفسه الموجود في سجلات السيرفر.
+function trace(exportId: string, stage: string, details?: Record<string, unknown>) {
+  console.info(`[quote-pdf] ${stage}`, { exportId, ...details });
+}
+
+// معرّف فريد لكل عملية تصدير، يُرسل للسيرفر ليظهر في سجلاته.
+function newExportId() {
+  return crypto.randomUUID();
+}
 
 // يجلب ملف العرض من السيرفر (هو نفسه للتنزيل والطباعة)، ويعيد رسالة الخطأ من السيرفر عند الفشل.
-async function fetchQuotePdf(href: string): Promise<PdfResult> {
+// لا يُسجَّل محتوى الملف ولا بيانات الجلسة، فقط الحالة والحجم والمدة.
+async function fetchQuotePdf(href: string, action: "download" | "print", exportId: string): Promise<PdfResult> {
+  const reference = exportId.slice(0, 8);
+  const started = performance.now();
+  trace(exportId, "request:start", { action, path: href.split("?")[0] });
   try {
-    const response = await fetch(href, { credentials: "same-origin" });
+    const response = await fetch(href, {
+      credentials: "same-origin",
+      headers: { "x-export-id": exportId },
+    });
+    const serverId = response.headers.get("x-export-id");
+    trace(exportId, "request:response", {
+      status: response.status,
+      contentType: response.headers.get("content-type"),
+      serverMatches: serverId === exportId,
+    });
     if (!response.ok) {
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
-      return { error: data?.error ?? "تعذر تجهيز الملف، حاول مرة أخرى." };
+      trace(exportId, "request:failed", { status: response.status, serverMessage: data?.error ?? null });
+      return { error: data?.error ?? "تعذر تجهيز الملف، حاول مرة أخرى.", reference };
     }
-    return { blob: await response.blob() };
-  } catch {
-    return { error: "تعذر الاتصال بالسيرفر، تحقق من الإنترنت وحاول مرة أخرى." };
+    const blob = await response.blob();
+    trace(exportId, "request:done", { bytes: blob.size, ms: Math.round(performance.now() - started) });
+    if (blob.size < 1000) {
+      trace(exportId, "request:suspicious-size", { bytes: blob.size });
+      return { error: "الملف الناتج أصغر من المتوقع، حاول مرة أخرى.", reference };
+    }
+    return { blob };
+  } catch (error) {
+    trace(exportId, "request:network-error", { name: error instanceof Error ? error.name : "unknown" });
+    return { error: "تعذر الاتصال بالسيرفر، تحقق من الإنترنت وحاول مرة أخرى.", reference };
   }
 }
 
@@ -73,16 +104,26 @@ export function QuoteExportActions({
   const [error, setError] = useState("");
 
   async function run(action: "download" | "print") {
+    const exportId = newExportId();
     setBusy(action);
     setError("");
-    const result = await fetchQuotePdf(pdfHref);
-    setBusy(null);
-    if ("error" in result) {
-      setError(result.error);
-      return;
+    trace(exportId, "click", { action, page: window.location.pathname });
+    try {
+      const result = await fetchQuotePdf(pdfHref, action, exportId);
+      if ("error" in result) {
+        setError(`${result.error} (رقم المرجع: ${result.reference})`);
+        return;
+      }
+      trace(exportId, action === "download" ? "save:start" : "print:start");
+      if (action === "download") saveBlob(result.blob, fileName);
+      else printBlob(result.blob);
+      trace(exportId, action === "download" ? "save:called" : "print:called");
+    } catch (error) {
+      trace(exportId, "client:unexpected-error", { name: error instanceof Error ? error.name : "unknown" });
+      setError(`تعذر إكمال العملية، حاول مرة أخرى. (رقم المرجع: ${exportId.slice(0, 8)})`);
+    } finally {
+      setBusy(null);
     }
-    if (action === "download") saveBlob(result.blob, fileName);
-    else printBlob(result.blob);
   }
 
   function message() {
