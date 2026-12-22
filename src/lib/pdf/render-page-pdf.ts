@@ -133,6 +133,9 @@ export async function renderPagePdf({ url, cookie, selector, marginMm, onStage }
     await page.addStyleTag({
       content: `
         @page { size: A4; }
+        /* متغير --font-arabic في globals.css لا يُحل على الجذر، فيسقط النص إلى خط النظام.
+           هنا نطبّق IBM Plex Sans Arabic المحمّل على المستند نفسه في الـPDF فقط. */
+        .qp-document, .qp-document * { font-family: "IBM Plex Sans Arabic", sans-serif !important; }
         body::before, body::after { display: none !important; }
         * {
           -webkit-print-color-adjust: exact !important;
