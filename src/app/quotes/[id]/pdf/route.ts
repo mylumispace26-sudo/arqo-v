@@ -35,7 +35,8 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/quotes/[id]/
       url: `${request.nextUrl.origin}/quotes/${id}`,
       cookie: request.headers.get("cookie") ?? undefined,
       selector: ".qp-document",
-      marginMm: 14,
+      // لا هامش للصفحة: المستند يحمل حشوته 14 ملم بنفسه (كما في المعاينة)، فالهامش الإضافي كان يقلّص المحتوى مرتين
+      marginMm: 0,
       onStage: stage,
     });
   } catch (error) {
