@@ -53,16 +53,13 @@ async function fetchQuotePdf(href: string, action: "download" | "print", exportI
   }
 }
 
-// يحفظ الملف على الجهاز باسم العرض.
-function saveBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+// تنزيل PDF: يفتح نافذة الطباعة في المتصفح على صفحة العرض نفسها، فيُحفظ بالخطوط والألوان المحلية كما تظهر على الشاشة.
+// المتصفح يقترح عنوان الصفحة اسمًا للملف، لذلك نضع اسم العرض مؤقتًا ثم نعيد العنوان.
+function downloadViaBrowserPrint(fileName: string) {
+  const previousTitle = document.title;
+  document.title = fileName.replace(/\.pdf$/i, "");
+  window.print();
+  document.title = previousTitle;
 }
 
 // يفتح نافذة الطباعة للملف نفسه، فتطابق الطباعة ملف التنزيل.
@@ -104,6 +101,10 @@ export function QuoteExportActions({
   const [error, setError] = useState("");
 
   async function run(action: "download" | "print") {
+    if (action === "download") {
+      downloadViaBrowserPrint(fileName);
+      return;
+    }
     const exportId = newExportId();
     setBusy(action);
     setError("");
@@ -114,10 +115,9 @@ export function QuoteExportActions({
         setError(`${result.error} (رقم المرجع: ${result.reference})`);
         return;
       }
-      trace(exportId, action === "download" ? "save:start" : "print:start");
-      if (action === "download") saveBlob(result.blob, fileName);
-      else printBlob(result.blob);
-      trace(exportId, action === "download" ? "save:called" : "print:called");
+      trace(exportId, "print:start");
+      printBlob(result.blob);
+      trace(exportId, "print:called");
     } catch (error) {
       trace(exportId, "client:unexpected-error", { name: error instanceof Error ? error.name : "unknown" });
       setError(`تعذر إكمال العملية، حاول مرة أخرى. (رقم المرجع: ${exportId.slice(0, 8)})`);
