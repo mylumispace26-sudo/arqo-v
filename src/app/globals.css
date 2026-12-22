@@ -9269,12 +9269,12 @@ body:has(.app-shell) > .theme-toggle {
   /* الهامش من @page نفسها ليتكرر في كل صفحة (padding لا يتكرر عند انتقال المستند لصفحة جديدة) */
   @page quote-document {
     size: A4;
-    margin: 12mm;
+    margin: 0;
   }
 
   .app-content > .qp-document {
     page: quote-document;
-    width: 117.65% !important;
+    width: 210mm !important;
     max-width: none !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -9287,16 +9287,16 @@ body:has(.app-shell) > .theme-toggle {
   /* عرض منطقة الطباعة الثابت داخل A4 بهوامش 12mm (210 - 24 = 186mm)، فلا تتأثر الوثيقة بعرض شاشة الهاتف */
   html,
   body {
-    width: 186mm !important;
+    width: 210mm !important;
     min-width: 0 !important;
   }
 
   /* عرض الوثيقة يتبع عرض منطقة الطباعة (186mm داخل A4 بهوامش 12mm)، لا عرضًا ثابتًا أكبر منها */
   .qp-document {
-    width: 117.65% !important;
+    width: 210mm !important;
     max-width: none !important;
     margin-inline: auto !important;
-    zoom: 0.85;
+    zoom: 1;
   }
 
   .qp-document .qp-letterhead {
