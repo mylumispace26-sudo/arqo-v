@@ -7,6 +7,15 @@ import { createClient } from "@/lib/supabase/client";
 export type ArchiveDocumentType = "receipt_voucher" | "delivery_receipt" | "warranty_letter";
 
 const BUCKET = "template-archive";
+const CAPTURE_TIMEOUT_MS = 60_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("timeout")), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 
 export async function archiveTemplatePdf({
   organizationId,
@@ -22,7 +31,13 @@ export async function archiveTemplatePdf({
   page?: TemplatePage;
 }): Promise<{ error?: string; revision?: number }> {
   // نسخة الأرشيف تُلتقط بقواعد الشاشة (المعاينة نفسها)، لا بقواعد الطباعة التي تُفرغ الصورة.
-  const pdf = await captureTemplatePdf(sheetSelector, page, false);
+  // مهلة حتى لا ينتظر الحفظ إلى ما لا نهاية إن تعذّر الالتقاط في المتصفح.
+  let pdf: Blob | null;
+  try {
+    pdf = await withTimeout(captureTemplatePdf(sheetSelector, page, false), CAPTURE_TIMEOUT_MS);
+  } catch {
+    return { error: "انتهت مهلة إنشاء ملف PDF للنموذج. تم حفظ البيانات لكن لم يُحفظ الملف في الأرشيف." };
+  }
   if (!pdf) {
     return { error: "تعذر إنشاء ملف PDF للنموذج. تم حفظ البيانات لكن لم يُحفظ الملف في الأرشيف." };
   }

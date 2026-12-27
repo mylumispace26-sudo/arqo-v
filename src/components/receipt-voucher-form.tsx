@@ -82,18 +82,23 @@ export function ReceiptVoucherForm({
     }
     // ينتظر تحديث المعاينة، ثم يحفظ نسخة PDF في الأرشيف ويفتح الطباعة
     setTimeout(async () => {
-      const archived = await archiveTemplatePdf({
-        organizationId,
-        documentType: "receipt_voucher",
-        documentId,
-        sheetSelector: ".receipt-print-area",
-        page: A5_LANDSCAPE_TEMPLATE_PAGE,
-      });
-      setPending(false);
-      if (archived.error) {
-        setError(archived.error);
-      } else {
-        setNotice(`تم حفظ نسخة PDF في أرشيف النماذج (نسخة ${archived.revision}).`);
+      try {
+        const archived = await archiveTemplatePdf({
+          organizationId,
+          documentType: "receipt_voucher",
+          documentId,
+          sheetSelector: ".receipt-print-area",
+          page: A5_LANDSCAPE_TEMPLATE_PAGE,
+        });
+        if (archived.error) {
+          setError(archived.error);
+        } else {
+          setNotice(`تم حفظ نسخة PDF في أرشيف النماذج (نسخة ${archived.revision}).`);
+        }
+      } catch (caught) {
+        setError(`تعذر حفظ نسخة PDF في الأرشيف: ${caught instanceof Error ? caught.message : "خطأ غير معروف"}`);
+      } finally {
+        setPending(false);
       }
       printTemplateFrame(".receipt-print-area", A5_LANDSCAPE_TEMPLATE_PAGE);
     }, 120);
