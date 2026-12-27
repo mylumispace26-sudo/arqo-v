@@ -88,7 +88,7 @@ export async function saveDeliveryReceipt(input: DeliveryReceiptInput): Promise<
   if (error || !data) return { error: `تعذر حفظ المحضر: ${error?.message ?? "خطأ غير معروف"}` };
 
   revalidatePath("/templates/delivery-receipt");
-  revalidatePath("/templates/archive");
+  revalidatePath("/templates");
   return { ok: true, id: data.id, itemCount: validated.itemCount, organizationId: context.organizationId };
 }
 
@@ -114,6 +114,6 @@ export async function updateDeliveryReceipt(
   if (error) return { error: `تعذر تعديل المحضر: ${error.message}` };
   if (!data || data.length === 0) return { error: "المحضر غير موجود أو ليس لديك صلاحية تعديله." };
 
-  revalidatePath("/templates/archive");
+  revalidatePath("/templates");
   return { ok: true, organizationId: context.organizationId };
 }

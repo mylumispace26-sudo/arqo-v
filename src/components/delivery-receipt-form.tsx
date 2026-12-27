@@ -4,7 +4,7 @@ import { useState } from "react";
 import { OptionalImage } from "@/components/optional-image";
 import { saveDeliveryReceipt, updateDeliveryReceipt, type DeliveryItemInput } from "@/app/templates/delivery-receipt/actions";
 import { archiveTemplatePdf } from "@/lib/templates/archive-files";
-import { printTemplateFrame } from "@/lib/templates/print-frame";
+import { downloadTemplatePdf, printTemplateFrame } from "@/lib/templates/print-frame";
 
 type Company = {
   nameAr: string;
@@ -128,8 +128,18 @@ export function DeliveryReceiptForm({
       } finally {
         setPending(false);
       }
-      printTemplateFrame(".delivery-print-root");
     }, 120);
+  }
+
+  function handlePrint() {
+    setError("");
+    printTemplateFrame(".delivery-print-root");
+  }
+
+  async function handleDownload() {
+    setError("");
+    const message = await downloadTemplatePdf(".delivery-print-root", `محضر-استلام-${invoiceNumber.trim() || "بدون-رقم"}.pdf`);
+    if (message) setError(message);
   }
 
   return (
@@ -167,9 +177,17 @@ export function DeliveryReceiptForm({
 
         {error && <p className="assistant-error" role="alert">{error}</p>}
         {notice && <p className="muted" role="status">{notice}</p>}
-        <button className="button button-primary" disabled={!canSubmit} onClick={handleSave} type="button">
-          {pending ? "جارٍ الحفظ…" : record ? "حفظ التعديل وطباعة (PDF)" : "حفظ وطباعة (PDF)"}
-        </button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button className="button button-primary" disabled={!canSubmit} onClick={handleSave} type="button">
+            {pending ? "جارٍ الحفظ…" : record ? "حفظ التعديل" : "حفظ"}
+          </button>
+          <button className="button" disabled={pending || !itemsValid} onClick={handlePrint} type="button">
+            طباعة
+          </button>
+          <button className="button" disabled={pending || !itemsValid} onClick={handleDownload} type="button">
+            تنزيل PDF
+          </button>
+        </div>
         {!canCreate && <p className="muted">ليس لديك صلاحية إصدار المستندات.</p>}
         {!itemsValid && <p className="muted">كل بند يحتاج وصفًا وكمية أكبر من صفر.</p>}
       </section>

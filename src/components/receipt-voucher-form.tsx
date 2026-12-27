@@ -5,7 +5,7 @@ import { OptionalImage } from "@/components/optional-image";
 import { saveReceiptVoucher, updateReceiptVoucher } from "@/app/templates/receipt-voucher/actions";
 import { amountInWords } from "@/lib/quotes/amount-words";
 import { archiveTemplatePdf } from "@/lib/templates/archive-files";
-import { A5_LANDSCAPE_TEMPLATE_PAGE, printTemplateFrame } from "@/lib/templates/print-frame";
+import { A5_LANDSCAPE_TEMPLATE_PAGE, downloadTemplatePdf, printTemplateFrame } from "@/lib/templates/print-frame";
 
 type Company = {
   nameAr: string;
@@ -100,8 +100,22 @@ export function ReceiptVoucherForm({
       } finally {
         setPending(false);
       }
-      printTemplateFrame(".receipt-print-area", A5_LANDSCAPE_TEMPLATE_PAGE);
     }, 120);
+  }
+
+  function handlePrint() {
+    setError("");
+    printTemplateFrame(".receipt-print-area", A5_LANDSCAPE_TEMPLATE_PAGE);
+  }
+
+  async function handleDownload() {
+    setError("");
+    const message = await downloadTemplatePdf(
+      ".receipt-print-area",
+      `سند-قبض-${displayNumber}.pdf`,
+      A5_LANDSCAPE_TEMPLATE_PAGE,
+    );
+    if (message) setError(message);
   }
 
   return (
@@ -162,14 +176,22 @@ export function ReceiptVoucherForm({
         {error && <p className="assistant-error" role="alert">{error}</p>}
         {notice && <p className="muted" role="status">{notice}</p>}
 
-        <button
-          className="button button-primary"
-          disabled={!canCreate || pending || !validAmount || !customerName.trim() || !voucherNumber}
-          onClick={handleSave}
-          type="button"
-        >
-          {pending ? "جارٍ الحفظ…" : record ? "حفظ التعديل وطباعة (PDF)" : "حفظ وطباعة (PDF)"}
-        </button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button
+            className="button button-primary"
+            disabled={!canCreate || pending || !validAmount || !customerName.trim() || !voucherNumber}
+            onClick={handleSave}
+            type="button"
+          >
+            {pending ? "جارٍ الحفظ…" : record ? "حفظ التعديل" : "حفظ"}
+          </button>
+          <button className="button" disabled={pending || !validAmount} onClick={handlePrint} type="button">
+            طباعة
+          </button>
+          <button className="button" disabled={pending || !validAmount} onClick={handleDownload} type="button">
+            تنزيل PDF
+          </button>
+        </div>
         {!canCreate && <p className="muted">ليس لديك صلاحية إصدار المستندات.</p>}
       </section>
 

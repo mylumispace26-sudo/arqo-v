@@ -60,11 +60,11 @@ export default async function EditDeliveryReceiptPage({ params }: { params: Prom
     >
       <div className="qp-page-head">
         <div>
-          <p className="qp-kicker">أرشيف النماذج</p>
+          <p className="qp-kicker">نماذج جاهزة</p>
           <h2>تعديل محضر استلام</h2>
           <p className="qp-sub">
             عند الحفظ تُحدَّث بيانات المحضر، وتُضاف نسخة PDF جديدة إلى الأرشيف. النسخ السابقة تبقى محفوظة.{" "}
-            <Link href="/templates/archive">العودة إلى الأرشيف</Link>
+            <Link href="/templates">العودة إلى النماذج</Link>
           </p>
         </div>
       </div>

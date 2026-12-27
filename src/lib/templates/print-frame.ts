@@ -92,6 +92,26 @@ function mountFrame(html: string, onLoad: (frame: HTMLIFrameElement) => void | P
   document.body.appendChild(frame);
 }
 
+// تنزيل المستند كملف PDF مباشرة بنفس طريقة نسخة الأرشيف (المعاينة نفسها).
+// يعيد رسالة الخطأ إن فشل الالتقاط، أو null عند النجاح.
+export async function downloadTemplatePdf(
+  sheetSelector: string,
+  fileName: string,
+  page: TemplatePage = A4_TEMPLATE_PAGE,
+): Promise<string | null> {
+  const blob = await captureTemplatePdf(sheetSelector, page, false);
+  if (!blob) return "تعذر إنشاء ملف PDF للنموذج، حاول مرة أخرى.";
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return null;
+}
+
 export function printTemplateFrame(sheetSelector: string, page: TemplatePage = A4_TEMPLATE_PAGE) {
   const html = buildTemplateHtml(sheetSelector, page);
   if (!html) return;

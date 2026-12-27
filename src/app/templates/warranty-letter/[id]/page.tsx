@@ -60,11 +60,11 @@ export default async function EditWarrantyLetterPage({ params }: { params: Promi
     >
       <div className="qp-page-head">
         <div>
-          <p className="qp-kicker">أرشيف النماذج</p>
+          <p className="qp-kicker">نماذج جاهزة</p>
           <h2>تعديل خطاب ضمان</h2>
           <p className="qp-sub">
             عند الحفظ تُحدَّث بيانات الخطاب، وتُضاف نسخة PDF جديدة إلى الأرشيف. النسخ السابقة تبقى محفوظة.{" "}
-            <Link href="/templates/archive">العودة إلى الأرشيف</Link>
+            <Link href="/templates">العودة إلى النماذج</Link>
           </p>
         </div>
       </div>

@@ -100,7 +100,7 @@ export async function saveWarrantyLetter(input: WarrantyLetterInput): Promise<Wa
   if (error || !data) return { error: `تعذر حفظ الخطاب: ${error?.message ?? "خطأ غير معروف"}` };
 
   revalidatePath("/templates/warranty-letter");
-  revalidatePath("/templates/archive");
+  revalidatePath("/templates");
   return {
     ok: true as const,
     id: data.id,
@@ -131,6 +131,6 @@ export async function updateWarrantyLetter(
   if (error) return { error: `تعذر تعديل الخطاب: ${error.message}` };
   if (!data || data.length === 0) return { error: "الخطاب غير موجود أو ليس لديك صلاحية تعديله." };
 
-  revalidatePath("/templates/archive");
+  revalidatePath("/templates");
   return { ok: true, organizationId: context.organizationId };
 }

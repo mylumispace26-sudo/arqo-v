@@ -82,7 +82,7 @@ export async function saveReceiptVoucher(input: ReceiptVoucherInput): Promise<Re
   }
 
   revalidatePath("/templates/receipt-voucher");
-  revalidatePath("/templates/archive");
+  revalidatePath("/templates");
   return {
     id: data.id,
     number: validated.number,
@@ -122,6 +122,6 @@ export async function updateReceiptVoucher(
     return { error: "المستند غير موجود أو ليس لديك صلاحية تعديله." };
   }
 
-  revalidatePath("/templates/archive");
+  revalidatePath("/templates");
   return { ok: true, organizationId: context.organizationId };
 }

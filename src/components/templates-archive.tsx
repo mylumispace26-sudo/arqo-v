@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { deleteTemplateDocument, type ArchiveDocumentKey } from "@/app/templates/archive/actions";
 import { openArchivedPdf } from "@/lib/templates/archive-files";
 
 export type ArchiveRecord = {
   id: string;
+  documentType: ArchiveDocumentKey;
   type: string;
   number: string;
   date: string;
@@ -24,9 +27,11 @@ function csvCell(value: string) {
 }
 
 export function TemplatesArchive({ records }: { records: ArchiveRecord[] }) {
+  const router = useRouter();
   const [type, setType] = useState("");
   const [openError, setOpenError] = useState("");
   const [openingId, setOpeningId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const visible = useMemo(() => (type ? records.filter((record) => record.type === type) : records), [records, type]);
 
   function exportCsv() {
@@ -52,6 +57,19 @@ export function TemplatesArchive({ records }: { records: ArchiveRecord[] }) {
     link.download = `أرشيف-النماذج-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  async function removeRecord(record: ArchiveRecord) {
+    if (!window.confirm(`حذف ${record.type} رقم ${record.number}؟ لا يمكن التراجع عن هذا الإجراء.`)) return;
+    setOpenError("");
+    setDeletingId(record.id);
+    const result = await deleteTemplateDocument(record.documentType, record.id);
+    setDeletingId(null);
+    if ("error" in result) {
+      setOpenError(result.error);
+      return;
+    }
+    router.refresh();
   }
 
   async function openPdf(record: ArchiveRecord) {
@@ -121,13 +139,22 @@ export function TemplatesArchive({ records }: { records: ArchiveRecord[] }) {
                         className="button"
                         disabled={!record.pdfPath || openingId === record.id}
                         onClick={() => openPdf(record)}
+                        title={record.pdfPath ? undefined : "لا توجد نسخة PDF لهذا المستند"}
                         type="button"
                       >
-                        {openingId === record.id ? "جارٍ الفتح…" : record.pdfPath ? "فتح PDF" : "لا يوجد PDF"}
+                        {openingId === record.id ? "جارٍ الفتح…" : "فتح"}
                       </button>
                       <Link className="button" href={record.editHref}>
                         تعديل
                       </Link>
+                      <button
+                        className="button"
+                        disabled={deletingId === record.id}
+                        onClick={() => removeRecord(record)}
+                        type="button"
+                      >
+                        {deletingId === record.id ? "جارٍ الحذف…" : "حذف"}
+                      </button>
                     </div>
                   </td>
                 </tr>

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { OptionalImage } from "@/components/optional-image";
 import { saveWarrantyLetter, updateWarrantyLetter, type WarrantyDeviceInput } from "@/app/templates/warranty-letter/actions";
 import { archiveTemplatePdf } from "@/lib/templates/archive-files";
-import { printTemplateFrame } from "@/lib/templates/print-frame";
+import { downloadTemplatePdf, printTemplateFrame } from "@/lib/templates/print-frame";
 
 type Company = {
   nameAr: string;
@@ -129,8 +129,18 @@ export function WarrantyLetterForm({
       } finally {
         setPending(false);
       }
-      printTemplateFrame(".warranty-print-root");
     }, 120);
+  }
+
+  function handlePrint() {
+    setError("");
+    printTemplateFrame(".warranty-print-root");
+  }
+
+  async function handleDownload() {
+    setError("");
+    const message = await downloadTemplatePdf(".warranty-print-root", `خطاب-ضمان-${invoiceNumber.trim() || "بدون-رقم"}.pdf`);
+    if (message) setError(message);
   }
 
   return (
@@ -168,9 +178,17 @@ export function WarrantyLetterForm({
 
           {error && <p className="assistant-error" role="alert">{error}</p>}
           {notice && <p className="muted" role="status">{notice}</p>}
-          <button className="button button-primary" disabled={!canCreate || pending || !ready || !invoiceDate || !issueDate} onClick={handleSave} type="button">
-            {pending ? "جارٍ الحفظ…" : record ? "حفظ التعديل وطباعة (PDF)" : "حفظ وطباعة (PDF)"}
-          </button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="button button-primary" disabled={!canCreate || pending || !ready || !invoiceDate || !issueDate} onClick={handleSave} type="button">
+              {pending ? "جارٍ الحفظ…" : record ? "حفظ التعديل" : "حفظ"}
+            </button>
+            <button className="button" disabled={pending || !ready || !invoiceDate || !issueDate} onClick={handlePrint} type="button">
+              طباعة
+            </button>
+            <button className="button" disabled={pending || !ready || !invoiceDate || !issueDate} onClick={handleDownload} type="button">
+              تنزيل PDF
+            </button>
+          </div>
           {!canCreate && <p className="muted">ليس لديك صلاحية إصدار المستندات.</p>}
           {!devicesValid && <p className="muted">كل جهاز يحتاج اسمًا ورقمًا تسلسليًا.</p>}
         </section>

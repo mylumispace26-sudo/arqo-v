@@ -56,11 +56,11 @@ export default async function EditReceiptVoucherPage({ params }: { params: Promi
     >
       <div className="qp-page-head">
         <div>
-          <p className="qp-kicker">أرشيف النماذج</p>
+          <p className="qp-kicker">نماذج جاهزة</p>
           <h2>تعديل سند قبض رقم {String(voucher.voucher_number).padStart(6, "0")}</h2>
           <p className="qp-sub">
             عند الحفظ تُحدَّث بيانات السند، وتُضاف نسخة PDF جديدة إلى الأرشيف. النسخ السابقة تبقى محفوظة.{" "}
-            <Link href="/templates/archive">العودة إلى الأرشيف</Link>
+            <Link href="/templates">العودة إلى النماذج</Link>
           </p>
         </div>
       </div>
