@@ -10572,6 +10572,18 @@ body:has(.app-shell) > .theme-toggle {
     margin: 12mm;
   }
 
+  /* خطاب الضمان: هامش الصفحة صفر (لا تظهر ترويسة المتصفح وتذييله)، والمسافة تُكتب داخل المستند نفسه */
+  @page warranty-letter {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  .warranty-print-root {
+    page: warranty-letter;
+    box-sizing: border-box;
+    padding: 12mm !important;
+  }
+
   body:has(.warranty-print-root) *:not(:has(.warranty-print-root)):not(.warranty-print-root):not(.warranty-print-root *) {
     display: none !important;
   }

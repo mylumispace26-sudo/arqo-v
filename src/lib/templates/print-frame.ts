@@ -63,9 +63,10 @@ function buildTemplateHtml(sheetSelector: string, page: TemplatePage, includePri
 <title>&#8203;</title>
 <base href="${window.location.origin}/">
 <style>
-@page { size: ${page.cssSize}; margin: ${page.margin}mm; }
+/* هامش الصفحة صفر (فيخلو الناتج من ترويسة المتصفح وتذييله)، والمسافة الداخلية تُكتب كحشوة للمستند نفسه */
+@page { size: ${page.cssSize}; margin: 0; }
 html, body { margin: 0; padding: 0; background: #fff; color: #111827; font-family: Tahoma, Arial, sans-serif; }
-body { width: ${page.widthMm - page.margin * 2}mm; }
+body { width: ${page.widthMm}mm; padding: ${page.margin}mm; }
 /* إعادة الضبط نفسها التي يطبقها التطبيق (Tailwind)، وإلا تتجاوز الحشوات والحدود عرض الصفحة في الصورة */
 *, *::before, *::after { box-sizing: border-box; }
 table { border-collapse: collapse; border-spacing: 0; }

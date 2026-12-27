@@ -11,6 +11,7 @@ export default async function TemplatesArchivePage() {
   const canView = context.permissions.includes("documents.view");
 
   const records: ArchiveRecord[] = [];
+  let filesReadError: string | null = null;
   if (canView) {
     const [vouchers, deliveries, warranties] = await Promise.all([
       context.supabase
@@ -33,12 +34,13 @@ export default async function TemplatesArchivePage() {
         .limit(1000),
     ]);
 
-    const { data: files } = await context.supabase
+    const { data: files, error: filesError } = await context.supabase
       .from("template_document_files")
       .select("document_type, document_id, revision, pdf_path")
       .eq("organization_id", context.organizationId)
       .order("revision", { ascending: false })
       .limit(5000);
+    if (filesError) filesReadError = filesError.message;
     // آخر نسخة PDF لكل مستند، وعدد النسخ
     const latestFile = new Map<string, { path: string; revisions: number }>();
     for (const file of files ?? []) {
@@ -118,7 +120,14 @@ export default async function TemplatesArchivePage() {
         </div>
       </div>
       {canView ? (
-        <TemplatesArchive records={records} />
+        <>
+          {filesReadError && (
+            <p className="form-message" role="alert">
+              تعذر قراءة ملفات PDF المحفوظة، لذلك تظهر السجلات دون روابط الملفات: {filesReadError}
+            </p>
+          )}
+          <TemplatesArchive records={records} />
+        </>
       ) : (
         <p className="form-message" role="status">ليست لديك صلاحية عرض المستندات.</p>
       )}

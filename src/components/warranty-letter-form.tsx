@@ -53,7 +53,8 @@ export function WarrantyLetterForm({
   const [devices, setDevices] = useState<Device[]>(initialDevices);
   const [nextKey, setNextKey] = useState(initialDevices.length + 1);
   const [warrantyYears, setWarrantyYears] = useState(record?.warrantyYears ?? "2");
-  const [maintenanceYears, setMaintenanceYears] = useState(record?.maintenanceYears ?? "2");
+  // مدة الصيانة الدورية أُزيلت من النموذج؛ القيمة المحفوظة تبقى كما هي في قاعدة البيانات
+  const [maintenanceYears] = useState(record?.maintenanceYears ?? "2");
   const [signatory, setSignatory] = useState(record?.signatoryName ?? company.signatoryDefault);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -152,14 +153,6 @@ export function WarrantyLetterForm({
             </select>
           </label>
           <label>
-            الصيانة الدورية تتم كل
-            <select onChange={(event) => setMaintenanceYears(event.target.value)} value={maintenanceYears}>
-              {Array.from({ length: 10 }, (_, index) => String(index + 1)).map((value) => (
-                <option key={value} value={value}>{yearsLabel(Number(value))}</option>
-              ))}
-            </select>
-          </label>
-          <label>
             تاريخ الخطاب
             <input onChange={(event) => setIssueDate(event.target.value)} required type="date" value={issueDate} />
           </label>
@@ -247,10 +240,6 @@ export function WarrantyLetterForm({
             <p>
               كما نلتزم بتقديم خدمات الصيانة اللازمة للأجهزة الطبية المباعة من قبلنا، بما في ذلك الصيانة الطارئة، وذلك وفقًا لشروط الضمان
               وتعليمات الشركة المصنعة.
-            </p>
-            <p>
-              ونود الإشارة إلى أن الصيانة الدورية للأجهزة تتم كل {durationPhrase(Number(maintenanceYears))}، وفقًا لتعليمات وتوصيات
-              الشركة المصنعة.
             </p>
             <p>وتفضلوا بقبول فائق الاحترام والتقدير،،</p>
           </div>
