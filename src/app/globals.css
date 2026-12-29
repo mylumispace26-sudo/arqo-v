@@ -11447,3 +11447,292 @@ body::after {
   color: var(--primary);
   -webkit-text-fill-color: currentColor;
 }
+
+/* ===== عقد صيانة البضائع المباعة ===== */
+.maintenance-layout {
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+}
+
+.maintenance-form-title {
+  margin: 10px 0 2px;
+  font-size: 14px;
+  color: var(--primary);
+}
+
+.maintenance-sheet {
+  padding: 18px 22px;
+  background: #ffffff;
+  color: #111827;
+  border: 1px solid #9ca3af;
+  border-radius: 6px;
+  font-family: Tahoma, Arial, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.maintenance-sheet .delivery-letterhead {
+  margin-bottom: 0;
+}
+
+.maintenance-title {
+  margin: 14px 0 4px;
+  text-align: center;
+  color: #0b4ea2;
+}
+
+.maintenance-title h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.maintenance-title span {
+  font-size: 12px;
+  direction: ltr;
+  display: block;
+  color: #0b4ea2;
+}
+
+.maintenance-meta,
+.maintenance-footer {
+  margin: 0;
+  text-align: center;
+  font-size: 11px;
+  color: #4b5563;
+}
+
+.maintenance-info {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+
+.maintenance-info dl {
+  margin: 0;
+  padding: 8px 10px;
+}
+
+.maintenance-info dl + dl {
+  border-inline-start: 1px solid #cbd5e1;
+}
+
+.maintenance-info dl div {
+  display: flex;
+  gap: 6px;
+  padding: 3px 0;
+  align-items: baseline;
+}
+
+.maintenance-info dt {
+  flex: 0 0 auto;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.maintenance-info dd {
+  margin: 0;
+  min-width: 0;
+  flex: 1;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.maintenance-boxes {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.maintenance-boxes > div {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  min-height: 62px;
+  border: 1px solid #86efac;
+  border-radius: 8px;
+  background: #f0fdf4;
+  text-align: center;
+  font-size: 11.5px;
+}
+
+.maintenance-boxes strong {
+  color: #0b4ea2;
+  font-size: 12px;
+}
+
+.maintenance-items-table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+
+.maintenance-items-table th,
+.maintenance-items-table td {
+  border: 1px solid #94a3b8;
+  padding: 5px 6px;
+  text-align: center;
+  min-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.maintenance-items-table th {
+  background: #0b4ea2;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.maintenance-items-table td.col-name {
+  text-align: start;
+}
+
+.maintenance-items-table td.col-lot {
+  direction: ltr;
+}
+
+.maintenance-items-table .col-no {
+  width: 34px;
+}
+
+.maintenance-items-table .col-qty {
+  width: 60px;
+}
+
+.maintenance-items-table .col-unit {
+  width: 70px;
+}
+
+.maintenance-items-table tr {
+  height: 26px;
+  break-inside: avoid;
+}
+
+.maintenance-signoff {
+  margin-top: 22px;
+  display: flex;
+  justify-content: flex-end;
+  break-inside: avoid;
+}
+
+.maintenance-signoff > div {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 200px;
+  padding-top: 6px;
+  border-top: 1px dashed #94a3b8;
+  text-align: center;
+  font-size: 12px;
+}
+
+.maintenance-items-wrap {
+  margin-top: 16px;
+}
+
+.maintenance-item-labels,
+.maintenance-item-card {
+  display: grid;
+  grid-template-columns: 28px minmax(90px, 1fr) minmax(140px, 2fr) minmax(110px, 1.2fr) minmax(70px, 0.7fr) minmax(70px, 0.7fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.maintenance-item-labels {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  color: var(--muted, #64748b);
+}
+
+.maintenance-item-card {
+  margin-bottom: 8px;
+}
+
+.maintenance-item-card input {
+  min-width: 0;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--border, #cbd5e1);
+  border-radius: 8px;
+  background: var(--surface, #ffffff);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .maintenance-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .maintenance-info,
+  .maintenance-boxes {
+    grid-template-columns: 1fr;
+  }
+
+  .maintenance-item-labels {
+    display: none;
+  }
+
+  .maintenance-item-card {
+    grid-template-columns: 28px 1fr auto;
+  }
+}
+
+@media print {
+  @page maintenance-contract {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  .maintenance-print-root {
+    page: maintenance-contract;
+    box-sizing: border-box;
+    padding: 12mm !important;
+  }
+
+  body:has(.maintenance-print-root) *:not(:has(.maintenance-print-root)):not(.maintenance-print-root):not(.maintenance-print-root *) {
+    display: none !important;
+  }
+
+  body:has(.maintenance-print-root) *:has(.maintenance-print-root) {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    position: static !important;
+    display: block !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+
+  html,
+  body {
+    width: 210mm !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+  }
+
+  .maintenance-print-root {
+    display: block !important;
+    width: 186mm !important;
+    max-width: 186mm !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    font-size: 10.5pt;
+    line-height: 1.5;
+  }
+
+  .maintenance-print-root .delivery-brand img {
+    width: 150px;
+  }
+}

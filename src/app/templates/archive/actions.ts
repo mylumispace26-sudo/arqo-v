@@ -7,6 +7,7 @@ const tables = {
   receipt_voucher: "receipt_vouchers",
   delivery_receipt: "delivery_receipts",
   warranty_letter: "warranty_letters",
+  maintenance_contract: "maintenance_contracts",
 } as const;
 
 export type ArchiveDocumentKey = keyof typeof tables;

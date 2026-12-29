@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { ClipboardCheck, HandCoins, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ClipboardCheck, HandCoins, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
 import { QuoteWorkspace } from "@/components/quote-workspace";
 import { TemplatesArchive, type ArchiveRecord } from "@/components/templates-archive";
 import { getQuoteWorkspace } from "@/lib/quotes/server";
@@ -38,6 +38,13 @@ const readyTemplates: ReadyTemplate[] = [
     icon: ClipboardCheck,
     href: "/templates/delivery-receipt",
   },
+  {
+    key: "maintenance-contract",
+    title: "عقد صيانة",
+    description: "عقد صيانة لبضائع مباعة مع بنود المواد والأرقام التشغيلية وشروط الزيارات والدفع.",
+    icon: Wrench,
+    href: "/templates/maintenance-contract",
+  },
 ];
 
 export default async function TemplatesPage() {
@@ -48,7 +55,7 @@ export default async function TemplatesPage() {
   const records: ArchiveRecord[] = [];
   let filesReadError: string | null = null;
   if (canView) {
-    const [vouchers, deliveries, warranties] = await Promise.all([
+    const [vouchers, deliveries, warranties, maintenance] = await Promise.all([
       context.supabase
         .from("receipt_vouchers")
         .select("id, voucher_number, issue_date, customer_name, amount, reason, created_at")
@@ -64,6 +71,12 @@ export default async function TemplatesPage() {
       context.supabase
         .from("warranty_letters")
         .select("id, invoice_number, invoice_date, issue_date, customer_name, devices, created_at")
+        .eq("organization_id", context.organizationId)
+        .order("created_at", { ascending: false })
+        .limit(1000),
+      context.supabase
+        .from("maintenance_contracts")
+        .select("id, contract_number, invoice_number, start_date, customer_name, items, created_at")
         .eq("organization_id", context.organizationId)
         .order("created_at", { ascending: false })
         .limit(1000),
@@ -136,6 +149,23 @@ export default async function TemplatesPage() {
         date: row.issue_date,
         customer: row.customer_name,
         detail: `${devices.length} جهاز`,
+        createdAt: row.created_at,
+      });
+    }
+    for (const row of maintenance.data ?? []) {
+      const items = Array.isArray(row.items) ? row.items : [];
+      const file = fileFor("maintenance_contract", row.id);
+      records.push({
+        id: row.id,
+        documentType: "maintenance_contract",
+        pdfPath: file?.path ?? null,
+        revisions: file?.revisions ?? 0,
+        editHref: `/templates/maintenance-contract/${row.id}`,
+        type: "عقد صيانة",
+        number: row.contract_number ? `عقد ${row.contract_number}` : "—",
+        date: row.start_date ?? "",
+        customer: row.customer_name,
+        detail: `${items.length} بند${row.invoice_number ? ` — فاتورة ${row.invoice_number}` : ""}`,
         createdAt: row.created_at,
       });
     }

@@ -20,7 +20,7 @@ export type ArchiveRecord = {
   editHref: string;
 };
 
-const types = ["سند قبض", "محضر استلام", "خطاب ضمان"] as const;
+const types = ["سند قبض", "محضر استلام", "خطاب ضمان", "عقد صيانة"] as const;
 
 function csvCell(value: string) {
   return `"${value.replace(/"/g, '""')}"`;

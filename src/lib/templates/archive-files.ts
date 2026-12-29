@@ -4,7 +4,7 @@
 import { A4_TEMPLATE_PAGE, captureTemplatePdf, type TemplatePage } from "@/lib/templates/print-frame";
 import { createClient } from "@/lib/supabase/client";
 
-export type ArchiveDocumentType = "receipt_voucher" | "delivery_receipt" | "warranty_letter";
+export type ArchiveDocumentType = "receipt_voucher" | "delivery_receipt" | "warranty_letter" | "maintenance_contract";
 
 const BUCKET = "template-archive";
 const CAPTURE_TIMEOUT_MS = 60_000;
