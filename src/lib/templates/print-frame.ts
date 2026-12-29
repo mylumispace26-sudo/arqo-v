@@ -6,7 +6,7 @@ import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
 
 // قواعد التنسيق الخاصة بالنماذج فقط (تُنسخ من الصفحة الحالية)
-const TEMPLATE_PREFIXES = [".receipt-", ".delivery-", ".warranty-", ".quote-", ".qp-"];
+const TEMPLATE_PREFIXES = [".receipt-", ".delivery-", ".warranty-", ".maintenance-", ".quote-", ".qp-"];
 
 function matchesTemplate(selector: string) {
   return TEMPLATE_PREFIXES.some((prefix) => selector.includes(prefix));
