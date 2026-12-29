@@ -287,12 +287,6 @@ export function MaintenanceContractForm({
             <h1 className="maintenance-title">
               عقد صيانة بضائع مباعة <span>— Maintenance Contract</span>
             </h1>
-            <p className="maintenance-meta">
-              {MADMAK_IDENTITY.address} — {MADMAK_IDENTITY.email} — الهاتف {MADMAK_IDENTITY.phone}
-            </p>
-            <p className="maintenance-meta">
-              السجل التجاري: {MADMAK_IDENTITY.commercialRegistration} — الرقم الضريبي: {MADMAK_IDENTITY.taxNumber}
-            </p>
           </header>
 
           <div className="maintenance-info">
