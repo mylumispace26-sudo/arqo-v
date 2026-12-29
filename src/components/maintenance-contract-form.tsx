@@ -281,7 +281,7 @@ export function MaintenanceContractForm({
           {!ready && <p className="muted">أدخل اسم العميل لتفعيل الحفظ.</p>}
         </section>
 
-        <article className="maintenance-sheet maintenance-print-root" aria-label="معاينة عقد الصيانة">
+        <div className="maintenance-preview"><article className="maintenance-sheet maintenance-print-root" aria-label="معاينة عقد الصيانة">
           <header className="maintenance-head">
             <OptionalImage alt={MADMAK_IDENTITY.nameAr} className="maintenance-logo" src={logoSrc} />
             <h1 className="maintenance-title">
@@ -376,7 +376,7 @@ export function MaintenanceContractForm({
               {MADMAK_IDENTITY.phone} • {MADMAK_IDENTITY.email}
             </p>
           </footer>
-        </article>
+        </article></div>
       </div>
 
       <section className="maintenance-items-wrap" aria-label="بنود العقد">

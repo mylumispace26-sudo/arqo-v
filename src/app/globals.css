@@ -11459,15 +11459,22 @@ body::after {
   color: var(--primary);
 }
 
-.maintenance-sheet {
+/* إطار المعاينة فقط؛ الورقة نفسها بدون حشوة وحدود حتى يطابق الطباعة وملف PDF */
+.maintenance-preview {
+  min-width: 0;
   padding: 18px 22px;
   background: #ffffff;
-  color: #111827;
   border: 1px solid #9ca3af;
   border-radius: 6px;
+}
+
+/* المقاس نفسه في الشاشة والطباعة وملف PDF (A4 بعرض 186mm) */
+.maintenance-sheet {
+  background: #ffffff;
+  color: #111827;
   font-family: Tahoma, Arial, sans-serif;
-  font-size: 12.5px;
-  line-height: 1.6;
+  font-size: 10.5pt;
+  line-height: 1.5;
 }
 
 .maintenance-sheet .delivery-letterhead {
