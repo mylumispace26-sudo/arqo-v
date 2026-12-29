@@ -4,7 +4,7 @@ import { useState } from "react";
 import { OptionalImage } from "@/components/optional-image";
 import { saveDeliveryReceipt, updateDeliveryReceipt, type DeliveryItemInput } from "@/app/templates/delivery-receipt/actions";
 import { archiveTemplatePdf } from "@/lib/templates/archive-files";
-import { findTemplateCustomer, type TemplateCustomer } from "@/lib/templates/customer-list";
+import type { TemplateCustomer } from "@/lib/templates/customer-list";
 import { TemplateCustomerField } from "@/components/template-customer-field";
 import { downloadTemplatePdf, printTemplateFrame } from "@/lib/templates/print-frame";
 
@@ -51,7 +51,7 @@ export function DeliveryReceiptForm({
   const [invoiceNumber, setInvoiceNumber] = useState(record?.invoiceNumber ?? "");
   const [issueDate, setIssueDate] = useState(record?.issueDate ?? initialDate);
   const [customerName, setCustomerName] = useState(record?.customerName ?? "");
-  const customerListed = Boolean(findTemplateCustomer(customers, customerName));
+  const customerListed = customerName.trim().length >= 2;
   const [receiverName, setReceiverName] = useState(record?.receiverName ?? "");
   const [receiverId, setReceiverId] = useState(record?.receiverId ?? "");
   const [deliveryPlace, setDeliveryPlace] = useState(record?.deliveryPlace ?? "");

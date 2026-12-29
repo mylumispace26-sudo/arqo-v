@@ -5,7 +5,7 @@ import { OptionalImage } from "@/components/optional-image";
 import { saveWarrantyLetter, updateWarrantyLetter, type WarrantyDeviceInput } from "@/app/templates/warranty-letter/actions";
 import { archiveTemplatePdf } from "@/lib/templates/archive-files";
 import { downloadTemplatePdf, printTemplateFrame } from "@/lib/templates/print-frame";
-import { findTemplateCustomer, type TemplateCustomer } from "@/lib/templates/customer-list";
+import type { TemplateCustomer } from "@/lib/templates/customer-list";
 import { TemplateCustomerField } from "@/components/template-customer-field";
 
 type Company = {
@@ -70,7 +70,7 @@ export function WarrantyLetterForm({
 
   const filledDevices = devices.filter((device) => device.name.trim() || device.serial.trim());
   const devicesValid = filledDevices.length > 0 && filledDevices.every((device) => device.name.trim().length >= 2 && device.serial.trim());
-  const ready = customerName.trim().length >= 2 && Boolean(findTemplateCustomer(customers, customerName)) && invoiceNumber.trim() && devicesValid && signatory.trim().length >= 2;
+  const ready = customerName.trim().length >= 2 && invoiceNumber.trim() && devicesValid && signatory.trim().length >= 2;
   const logoSrc = company.logoUrl && /^https?:\/\//.test(company.logoUrl) ? company.logoUrl : "/templates/delivery-receipt/logo.png";
 
   function updateDevice(key: number, patch: Partial<WarrantyDeviceInput>) {

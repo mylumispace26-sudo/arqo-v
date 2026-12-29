@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { findTemplateCustomer, type TemplateCustomer } from "@/lib/templates/customer-list";
 
-// حقل اسم العميل: يختار من قائمة العملاء فقط، ويُرجع بيانات العميل المختار لتعبئة باقي الحقول.
+// حقل اسم العميل: يقترح من قائمة العملاء، ويقبل اسمًا جديدًا. إذا طابق اسمًا من القائمة يُرجع بيانات العميل لتعبئة باقي الحقول.
 export function TemplateCustomerField({
   label,
   customers,
@@ -16,7 +16,6 @@ export function TemplateCustomerField({
   onChange: (name: string, customer: TemplateCustomer | null) => void;
 }) {
   const listId = useId();
-  const listed = findTemplateCustomer(customers, value) !== null;
 
   return (
     <label>
@@ -26,7 +25,7 @@ export function TemplateCustomerField({
         list={listId}
         maxLength={180}
         onChange={(event) => onChange(event.target.value, findTemplateCustomer(customers, event.target.value))}
-        placeholder="اختر العميل من القائمة"
+        placeholder="اكتب اسمًا جديدًا أو اختر من العملاء"
         value={value}
       />
       <datalist id={listId}>
@@ -34,10 +33,6 @@ export function TemplateCustomerField({
           <option key={customer.id} value={customer.name} />
         ))}
       </datalist>
-      {value.trim() && !listed && (
-        <small className="muted">اختر العميل من القائمة. إن لم يكن موجودًا، أضفه أولًا من صفحة العملاء.</small>
-      )}
-      {customers.length === 0 && <small className="muted">لا يوجد عملاء بعد. أضف عميلًا من صفحة العملاء أولًا.</small>}
     </label>
   );
 }

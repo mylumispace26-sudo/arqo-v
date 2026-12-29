@@ -10,7 +10,7 @@ import {
 } from "@/app/templates/maintenance-contract/actions";
 import { archiveTemplatePdf } from "@/lib/templates/archive-files";
 import { downloadTemplatePdf, printTemplateFrame } from "@/lib/templates/print-frame";
-import { findTemplateCustomer, templateCustomerAddress, type TemplateCustomer } from "@/lib/templates/customer-list";
+import { templateCustomerAddress, type TemplateCustomer } from "@/lib/templates/customer-list";
 import { TemplateCustomerField } from "@/components/template-customer-field";
 import { MADMAK_IDENTITY } from "@/lib/templates/company-identity";
 
@@ -91,7 +91,7 @@ export function MaintenanceContractForm({
   const [notice, setNotice] = useState("");
 
   const filledItems = items.filter((item) => Object.values(item).some((value) => typeof value === "string" && value.trim()));
-  const ready = customerName.trim().length >= 2 && Boolean(findTemplateCustomer(customers, customerName));
+  const ready = customerName.trim().length >= 2;
 
   // اختيار العميل من القائمة يملأ عنوانه وهاتفه وبريده (قابلة للتعديل بعدها)
   function selectCustomer(name: string, customer: TemplateCustomer | null) {
@@ -278,7 +278,7 @@ export function MaintenanceContractForm({
             </button>
           </div>
           {!canCreate && <p className="muted">ليس لديك صلاحية إصدار المستندات.</p>}
-          {!ready && <p className="muted">اختر العميل من قائمة العملاء لتفعيل الحفظ.</p>}
+          {!ready && <p className="muted">أدخل اسم العميل لتفعيل الحفظ.</p>}
         </section>
 
         <article className="maintenance-sheet maintenance-print-root" aria-label="معاينة عقد الصيانة">

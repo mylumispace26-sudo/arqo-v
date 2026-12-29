@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { getQuoteWorkspace } from "@/lib/quotes/server";
-import { assertListedCustomer } from "@/lib/templates/customers-server";
 
 export type DeliveryItemInput = {
   description: string;
@@ -80,8 +79,6 @@ export async function saveDeliveryReceipt(input: DeliveryReceiptInput): Promise<
 
   const validated = validateDeliveryInput(input);
   if (!validated.ok) return { error: validated.error };
-  const listError = await assertListedCustomer(context.supabase, context.organizationId, input.customerName);
-  if (listError) return { error: listError };
 
   const { data, error } = await context.supabase
     .from("delivery_receipts")
@@ -107,8 +104,6 @@ export async function updateDeliveryReceipt(
 
   const validated = validateDeliveryInput(input);
   if (!validated.ok) return { error: validated.error };
-  const listError = await assertListedCustomer(context.supabase, context.organizationId, input.customerName);
-  if (listError) return { error: listError };
 
   const { data, error } = await context.supabase
     .from("delivery_receipts")

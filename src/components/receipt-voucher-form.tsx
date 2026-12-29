@@ -6,7 +6,7 @@ import { saveReceiptVoucher, updateReceiptVoucher } from "@/app/templates/receip
 import { amountInWords } from "@/lib/quotes/amount-words";
 import { archiveTemplatePdf } from "@/lib/templates/archive-files";
 import { A5_LANDSCAPE_TEMPLATE_PAGE, downloadTemplatePdf, printTemplateFrame } from "@/lib/templates/print-frame";
-import { findTemplateCustomer, type TemplateCustomer } from "@/lib/templates/customer-list";
+import type { TemplateCustomer } from "@/lib/templates/customer-list";
 import { TemplateCustomerField } from "@/components/template-customer-field";
 
 type Company = {
@@ -47,7 +47,7 @@ export function ReceiptVoucherForm({
   const [voucherNumber, setVoucherNumber] = useState(String(record?.voucherNumber ?? initialNumber));
   const [issueDate, setIssueDate] = useState(record?.issueDate ?? initialDate);
   const [customerName, setCustomerName] = useState(record?.customerName ?? "");
-  const customerListed = Boolean(findTemplateCustomer(customers, customerName));
+  const customerListed = customerName.trim().length >= 2;
   const [amount, setAmount] = useState(record?.amount ?? "");
   const [reason, setReason] = useState(record?.reason ?? "");
   const [pending, setPending] = useState(false);
