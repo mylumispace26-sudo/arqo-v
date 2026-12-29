@@ -1,4 +1,4 @@
--- ترقيم عقود الصيانة تلقائيًا لكل شركة حسب ترتيب الإصدار: 000001، 000002، ...
+-- ترقيم عقود الصيانة تلقائيًا لكل شركة حسب ترتيب الإصدار: MI 0001، MI 0002، ...
 -- العداد يُحدَّث داخل قاعدة البيانات عند كل إدراج، فلا يتكرر الرقم حتى لو حُفظ عقدان في الوقت نفسه.
 
 create table if not exists public.maintenance_contract_counters (
@@ -25,7 +25,7 @@ begin
       do update set next_number = counters.next_number + 1
     returning next_number - 1 into reserved;
 
-    new.contract_number := lpad(reserved::text, 6, '0');
+    new.contract_number := 'MI ' || lpad(reserved::text, 4, '0');
   end if;
   return new;
 end;
