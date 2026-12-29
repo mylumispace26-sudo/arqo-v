@@ -5,6 +5,8 @@ import { OptionalImage } from "@/components/optional-image";
 import { saveWarrantyLetter, updateWarrantyLetter, type WarrantyDeviceInput } from "@/app/templates/warranty-letter/actions";
 import { archiveTemplatePdf } from "@/lib/templates/archive-files";
 import { downloadTemplatePdf, printTemplateFrame } from "@/lib/templates/print-frame";
+import { findTemplateCustomer, type TemplateCustomer } from "@/lib/templates/customer-list";
+import { TemplateCustomerField } from "@/components/template-customer-field";
 
 type Company = {
   nameAr: string;
@@ -33,12 +35,14 @@ export type WarrantyLetterRecord = {
 export function WarrantyLetterForm({
   canCreate,
   company,
+  customers,
   initialDate,
   organizationId,
   record,
 }: {
   canCreate: boolean;
   company: Company;
+  customers: TemplateCustomer[];
   initialDate: string;
   organizationId: string;
   record?: WarrantyLetterRecord;
@@ -57,12 +61,16 @@ export function WarrantyLetterForm({
   const [maintenanceYears] = useState(record?.maintenanceYears ?? "2");
   const [signatory, setSignatory] = useState(record?.signatoryName ?? company.signatoryDefault);
   const [pending, setPending] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  // بعد أول حفظ لمستند جديد نتذكر رقمه، فيصير الحفظ التالي تعديلًا لا نسخة مكررة
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const activeId = record?.id ?? savedId;
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   const filledDevices = devices.filter((device) => device.name.trim() || device.serial.trim());
   const devicesValid = filledDevices.length > 0 && filledDevices.every((device) => device.name.trim().length >= 2 && device.serial.trim());
-  const ready = customerName.trim().length >= 2 && invoiceNumber.trim() && devicesValid && signatory.trim().length >= 2;
+  const ready = customerName.trim().length >= 2 && Boolean(findTemplateCustomer(customers, customerName)) && invoiceNumber.trim() && devicesValid && signatory.trim().length >= 2;
   const logoSrc = company.logoUrl && /^https?:\/\//.test(company.logoUrl) ? company.logoUrl : "/templates/delivery-receipt/logo.png";
 
   function updateDevice(key: number, patch: Partial<WarrantyDeviceInput>) {
@@ -93,14 +101,14 @@ export function WarrantyLetterForm({
       signatoryName: signatory,
     };
     let documentId: string;
-    if (record) {
-      const result = await updateWarrantyLetter(record.id, input);
+    if (activeId) {
+      const result = await updateWarrantyLetter(activeId, input);
       if ("error" in result) {
         setPending(false);
         setError(result.error);
         return;
       }
-      documentId = record.id;
+      documentId = activeId;
     } else {
       const result = await saveWarrantyLetter(input);
       if ("error" in result) {
@@ -109,8 +117,12 @@ export function WarrantyLetterForm({
         return;
       }
       documentId = result.id;
+      setSavedId(result.id);
     }
-    // ينتظر تحديث المعاينة، ثم يحفظ نسخة PDF في الأرشيف ويفتح الطباعة
+    // المستند صار محفوظًا: نفتح الفورم فورًا، ونحفظ نسخة PDF في الأرشيف بالخلفية
+    setPending(false);
+    setArchiving(true);
+    setNotice("تم حفظ الخطاب. جارٍ حفظ نسخة PDF في الأرشيف…");
     setTimeout(async () => {
       try {
         const archived = await archiveTemplatePdf({
@@ -121,13 +133,15 @@ export function WarrantyLetterForm({
         });
         if (archived.error) {
           setError(archived.error);
+          setNotice("");
         } else {
-          setNotice(`تم حفظ نسخة PDF في أرشيف النماذج (نسخة ${archived.revision}).`);
+          setNotice(`تم حفظ الخطاب ونسخة PDF في أرشيف النماذج (نسخة ${archived.revision}).`);
         }
       } catch (caught) {
         setError(`تعذر حفظ نسخة PDF في الأرشيف: ${caught instanceof Error ? caught.message : "خطأ غير معروف"}`);
+        setNotice("");
       } finally {
-        setPending(false);
+        setArchiving(false);
       }
     }, 120);
   }
@@ -147,10 +161,7 @@ export function WarrantyLetterForm({
     <>
       <div className="receipt-layout warranty-layout">
         <section className="receipt-form-card" aria-label="بيانات خطاب الضمان">
-          <label>
-            اسم الشركة أو العميل
-            <input maxLength={180} onChange={(event) => setCustomerName(event.target.value)} required value={customerName} />
-          </label>
+          <TemplateCustomerField customers={customers} label="اسم الشركة أو العميل" onChange={(name) => setCustomerName(name)} value={customerName} />
           <label>
             رقم الفاتورة
             <input maxLength={60} onChange={(event) => setInvoiceNumber(event.target.value)} required value={invoiceNumber} />
@@ -179,8 +190,8 @@ export function WarrantyLetterForm({
           {error && <p className="assistant-error" role="alert">{error}</p>}
           {notice && <p className="muted" role="status">{notice}</p>}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button className="button button-primary" disabled={!canCreate || pending || !ready || !invoiceDate || !issueDate} onClick={handleSave} type="button">
-              {pending ? "جارٍ الحفظ…" : record ? "حفظ التعديل" : "حفظ"}
+            <button className="button button-primary" disabled={!canCreate || pending || archiving || !ready || !invoiceDate || !issueDate} onClick={handleSave} type="button">
+              {pending ? "جارٍ الحفظ…" : archiving ? "جارٍ حفظ PDF…" : activeId ? "حفظ التعديل" : "حفظ"}
             </button>
             <button className="button" disabled={pending || !ready || !invoiceDate || !issueDate} onClick={handlePrint} type="button">
               طباعة

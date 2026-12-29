@@ -10,6 +10,9 @@ import {
 } from "@/app/templates/maintenance-contract/actions";
 import { archiveTemplatePdf } from "@/lib/templates/archive-files";
 import { downloadTemplatePdf, printTemplateFrame } from "@/lib/templates/print-frame";
+import { findTemplateCustomer, templateCustomerAddress, type TemplateCustomer } from "@/lib/templates/customer-list";
+import { TemplateCustomerField } from "@/components/template-customer-field";
+import { MADMAK_IDENTITY } from "@/lib/templates/company-identity";
 
 type Company = {
   nameAr: string;
@@ -39,12 +42,8 @@ export type MaintenanceContractRecord = {
   contractValue: string;
   paymentMethod: string;
   items: MaintenanceItemInput[];
-  companyAddress: string;
-  companyEmail: string;
 };
 
-// عدد الصفوف الافتراضي في الجدول المطبوع، كما في النموذج الأصلي
-const defaultRows = 6;
 const visitOptions = Array.from({ length: 12 }, (_, index) => String(index + 1));
 
 const emptyItem = (): MaintenanceItemInput => ({ code: "", name: "", quantity: "", unit: "", lot: "" });
@@ -52,14 +51,17 @@ const emptyItem = (): MaintenanceItemInput => ({ code: "", name: "", quantity: "
 export function MaintenanceContractForm({
   canCreate,
   company,
+  customers,
   organizationId,
   record,
 }: {
   canCreate: boolean;
   company: Company;
+  customers: TemplateCustomer[];
   organizationId: string;
   record?: MaintenanceContractRecord;
 }) {
+  // رقم العقد يُعطى تلقائيًا عند أول حفظ، ويبقى ثابتًا بعدها
   const [contractNumber, setContractNumber] = useState(record?.contractNumber ?? "");
   const [customerName, setCustomerName] = useState(record?.customerName ?? "");
   const [customerAddress, setCustomerAddress] = useState(record?.customerAddress ?? "");
@@ -73,12 +75,10 @@ export function MaintenanceContractForm({
   const [annualVisits, setAnnualVisits] = useState(record?.annualVisits ?? "");
   const [contractValue, setContractValue] = useState(record?.contractValue ?? "");
   const [paymentMethod, setPaymentMethod] = useState(record?.paymentMethod ?? "");
-  const [companyAddress, setCompanyAddress] = useState(record?.companyAddress || company.address);
-  const [companyEmail, setCompanyEmail] = useState(record?.companyEmail || company.email);
 
   const initialItems: Item[] = record?.items.length
     ? record.items.map((item, index) => ({ key: index + 1, ...item }))
-    : Array.from({ length: defaultRows }, (_, index) => ({ key: index + 1, ...emptyItem() }));
+    : [{ key: 1, ...emptyItem() }];
   const [items, setItems] = useState<Item[]>(initialItems);
   const [nextKey, setNextKey] = useState(initialItems.length + 1);
 
@@ -91,8 +91,19 @@ export function MaintenanceContractForm({
   const [notice, setNotice] = useState("");
 
   const filledItems = items.filter((item) => Object.values(item).some((value) => typeof value === "string" && value.trim()));
-  const ready = customerName.trim().length >= 2;
-  const printRows = Math.max(defaultRows, filledItems.length);
+  const ready = customerName.trim().length >= 2 && Boolean(findTemplateCustomer(customers, customerName));
+
+  // اختيار العميل من القائمة يملأ عنوانه وهاتفه وبريده (قابلة للتعديل بعدها)
+  function selectCustomer(name: string, customer: TemplateCustomer | null) {
+    setCustomerName(name);
+    if (customer) {
+      setCustomerAddress(templateCustomerAddress(customer));
+      setCustomerPhone(customer.phone ?? "");
+      setCustomerEmail(customer.email ?? "");
+    }
+  }
+  // الجدول المطبوع يبدأ ببند واحد ويكبر حسب البنود المضافة
+  const printRows = Math.max(1, filledItems.length);
   const logoSrc = company.logoUrl && /^https?:\/\//.test(company.logoUrl) ? company.logoUrl : "/templates/delivery-receipt/logo.png";
 
   function updateItem(key: number, patch: Partial<MaintenanceItemInput>) {
@@ -110,7 +121,6 @@ export function MaintenanceContractForm({
 
   function buildInput(): MaintenanceContractInput {
     return {
-      contractNumber,
       customerName,
       customerAddress,
       customerPhone,
@@ -123,8 +133,6 @@ export function MaintenanceContractForm({
       contractValue,
       paymentMethod,
       items: filledItems.map(({ code, name, quantity, unit, lot }) => ({ code, name, quantity, unit, lot })),
-      companyAddress,
-      companyEmail,
     };
   }
 
@@ -151,6 +159,7 @@ export function MaintenanceContractForm({
       }
       documentId = result.id;
       setSavedId(result.id);
+      setContractNumber(result.contractNumber);
     }
     // المستند صار محفوظًا: نحفظ نسخة PDF في الأرشيف بالخلفية
     setPending(false);
@@ -188,22 +197,21 @@ export function MaintenanceContractForm({
     setError("");
     const message = await downloadTemplatePdf(
       ".maintenance-print-root",
-      `عقد-صيانة-${contractNumber.trim() || invoiceNumber.trim() || "بدون-رقم"}.pdf`,
+      `عقد-صيانة-${contractNumber || invoiceNumber.trim() || "بدون-رقم"}.pdf`,
     );
     if (message) setError(message);
   }
 
-  const shownValue = (value: string) => value.trim() || "……………………";
 
   return (
     <>
       <div className="receipt-layout maintenance-layout">
         <section className="receipt-form-card" aria-label="بيانات عقد الصيانة">
           <h3 className="maintenance-form-title">بيانات العقد</h3>
-          <label>
-            رقم العقد
-            <input maxLength={60} onChange={(event) => setContractNumber(event.target.value)} value={contractNumber} />
-          </label>
+          <div className="maintenance-number-field">
+            <span>رقم العقد</span>
+            <strong dir="ltr">{contractNumber || "يُعطى تلقائيًا عند الحفظ"}</strong>
+          </div>
           <label>
             الفاتورة المرتبطة
             <input maxLength={60} onChange={(event) => setInvoiceNumber(event.target.value)} value={invoiceNumber} />
@@ -222,10 +230,7 @@ export function MaintenanceContractForm({
           </label>
 
           <h3 className="maintenance-form-title">بيانات العميل</h3>
-          <label>
-            اسم العميل
-            <input maxLength={180} onChange={(event) => setCustomerName(event.target.value)} required value={customerName} />
-          </label>
+          <TemplateCustomerField customers={customers} label="اسم العميل" onChange={selectCustomer} value={customerName} />
           <label>
             العنوان
             <input maxLength={300} onChange={(event) => setCustomerAddress(event.target.value)} value={customerAddress} />
@@ -258,15 +263,6 @@ export function MaintenanceContractForm({
             <input maxLength={120} onChange={(event) => setPaymentMethod(event.target.value)} value={paymentMethod} />
           </label>
 
-          <h3 className="maintenance-form-title">بيانات الشركة</h3>
-          <label>
-            عنوان الشركة
-            <input maxLength={300} onChange={(event) => setCompanyAddress(event.target.value)} value={companyAddress} />
-          </label>
-          <label>
-            بريد الشركة
-            <input dir="ltr" maxLength={120} onChange={(event) => setCompanyEmail(event.target.value)} value={companyEmail} />
-          </label>
 
           {error && <p className="assistant-error" role="alert">{error}</p>}
           {notice && <p className="muted" role="status">{notice}</p>}
@@ -282,41 +278,36 @@ export function MaintenanceContractForm({
             </button>
           </div>
           {!canCreate && <p className="muted">ليس لديك صلاحية إصدار المستندات.</p>}
-          {!ready && <p className="muted">أدخل اسم العميل لتفعيل الحفظ.</p>}
+          {!ready && <p className="muted">اختر العميل من قائمة العملاء لتفعيل الحفظ.</p>}
         </section>
 
         <article className="maintenance-sheet maintenance-print-root" aria-label="معاينة عقد الصيانة">
-          <header className="delivery-letterhead">
-            <div className="delivery-brand">
-              <OptionalImage alt={company.nameAr} src={logoSrc} />
-            </div>
-            <div className="delivery-company">
-              <strong>{company.nameAr}</strong>
-              <span className="delivery-en">{company.nameEn}</span>
-            </div>
+          <header className="maintenance-head">
+            <OptionalImage alt={MADMAK_IDENTITY.nameAr} className="maintenance-logo" src={logoSrc} />
+            <h1 className="maintenance-title">
+              عقد صيانة بضائع مباعة <span>— Maintenance Contract</span>
+            </h1>
+            <p className="maintenance-meta">
+              {MADMAK_IDENTITY.address} — {MADMAK_IDENTITY.email} — الهاتف {MADMAK_IDENTITY.phone}
+            </p>
+            <p className="maintenance-meta">
+              السجل التجاري: {MADMAK_IDENTITY.commercialRegistration} — الرقم الضريبي: {MADMAK_IDENTITY.taxNumber}
+            </p>
           </header>
-
-          <div className="maintenance-title">
-            <h1>عقد صيانة بضائع مباعة</h1>
-            <span>Maintenance Contract</span>
-          </div>
-          <p className="maintenance-meta">
-            {[shownValue(companyAddress), companyEmail.trim(), company.phone && `الهاتف ${company.phone}`].filter(Boolean).join(" — ")}
-          </p>
 
           <div className="maintenance-info">
             <dl>
-              <div><dt>رقم العقد</dt><dd>{contractNumber.trim() || "\u00a0"}</dd></div>
+              <div><dt>رقم العقد</dt><dd dir="ltr">{contractNumber || "\u00a0"}</dd></div>
               <div><dt>العميل</dt><dd>{customerName.trim() || "\u00a0"}</dd></div>
               <div><dt>العنوان</dt><dd>{customerAddress.trim() || "\u00a0"}</dd></div>
               <div><dt>الهاتف</dt><dd dir="ltr">{customerPhone.trim() || "\u00a0"}</dd></div>
               <div><dt>البريد</dt><dd dir="ltr">{customerEmail.trim() || "\u00a0"}</dd></div>
             </dl>
             <dl>
-              <div><dt>من (الشركة)</dt><dd>{company.nameAr}</dd></div>
-              {company.phone && <div><dt>الهاتف</dt><dd dir="ltr">{company.phone}</dd></div>}
-              {company.crAr && <div><dt>السجل التجاري</dt><dd dir="ltr">{company.crAr}</dd></div>}
-              {company.taxAr && <div><dt>الرقم الضريبي</dt><dd dir="ltr">{company.taxAr}</dd></div>}
+              <div><dt>من (الشركة)</dt><dd>{MADMAK_IDENTITY.nameAr}</dd></div>
+              <div><dt>الهاتف</dt><dd dir="ltr">{MADMAK_IDENTITY.phone}</dd></div>
+              <div><dt>السجل التجاري</dt><dd dir="ltr">{MADMAK_IDENTITY.commercialRegistration}</dd></div>
+              <div><dt>الرقم الضريبي</dt><dd dir="ltr">{MADMAK_IDENTITY.taxNumber}</dd></div>
               <div><dt>الفاتورة المرتبطة</dt><dd>{invoiceNumber.trim() || "\u00a0"}</dd></div>
             </dl>
             <dl>
@@ -329,20 +320,23 @@ export function MaintenanceContractForm({
           <div className="maintenance-boxes">
             <div>
               <strong>مدة العقد</strong>
-              <span>من: <b dir="ltr">{startDate || "……………"}</b></span>
-              <span>إلى: <b dir="ltr">{endDate || "……………"}</b></span>
+              <span>من: <b dir="ltr">{startDate || "…………………"}</b></span>
+              <span>إلى: <b dir="ltr">{endDate || "…………………"}</b></span>
             </div>
             <div>
               <strong>قيمة العقد</strong>
               <span>{contractValue.trim() ? `${contractValue.trim()} ر.س` : "……………… ر.س"}</span>
             </div>
-            <div>
-              <strong>عدد الزيارات السنوية</strong>
-              <span>{annualVisits || "……………"}</span>
-            </div>
+            {/* عدد الزيارات اختياري: إن لم يُختر لا يظهر في العقد */}
+            {annualVisits && (
+              <div>
+                <strong>عدد الزيارات السنوية</strong>
+                <span>{annualVisits}</span>
+              </div>
+            )}
             <div>
               <strong>طريقة الدفع</strong>
-              <span>{paymentMethod.trim() || "……………"}</span>
+              <span>{paymentMethod.trim() || "…………"}</span>
             </div>
           </div>
 
@@ -375,15 +369,21 @@ export function MaintenanceContractForm({
           </table>
 
           <footer className="maintenance-signoff">
-            <div>
+            <div className="maintenance-sign-block">
+              <div className="maintenance-sign-art">
+                <OptionalImage alt="" className="maintenance-stamp" src="/templates/delivery-receipt/stamp.png" />
+              </div>
               <strong>توقيع الشركة</strong>
-              <span>(مؤسسة {company.nameAr})</span>
-              <OptionalImage alt="" className="delivery-stamp" src="/templates/delivery-receipt/stamp.png" />
+              <span>({MADMAK_IDENTITY.nameAr})</span>
             </div>
           </footer>
-          <p className="maintenance-footer">
-            {[company.phone && `الهاتف ${company.phone}`, companyEmail.trim(), shownValue(companyAddress)].filter(Boolean).join(" • ")}
-          </p>
+          <footer className="maintenance-footer">
+            <p>{MADMAK_IDENTITY.nameAr} — {MADMAK_IDENTITY.address}</p>
+            <p>
+              السجل التجاري: {MADMAK_IDENTITY.commercialRegistration} • الرقم الضريبي: {MADMAK_IDENTITY.taxNumber} • الهاتف{" "}
+              {MADMAK_IDENTITY.phone} • {MADMAK_IDENTITY.email}
+            </p>
+          </footer>
         </article>
       </div>
 

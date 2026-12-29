@@ -11474,23 +11474,37 @@ body::after {
   margin-bottom: 0;
 }
 
-.maintenance-title {
-  margin: 14px 0 4px;
-  text-align: center;
-  color: #0b4ea2;
+.maintenance-sheet,
+.maintenance-sheet * {
+  font-family: Tahoma, Arial, sans-serif;
 }
 
-.maintenance-title h1 {
-  margin: 0;
-  font-size: 18px;
+.maintenance-head {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #0b4ea2;
+}
+
+.maintenance-logo {
+  width: 210px;
+  height: auto;
+  margin-bottom: 4px;
+}
+
+.maintenance-title {
+  margin: 6px 0 2px;
+  font-size: 17px;
   font-weight: 700;
+  color: #0b4ea2;
+  text-align: center;
 }
 
 .maintenance-title span {
-  font-size: 12px;
+  font-size: 13px;
   direction: ltr;
-  display: block;
-  color: #0b4ea2;
+  unicode-bidi: isolate;
 }
 
 .maintenance-meta,
@@ -11535,14 +11549,16 @@ body::after {
   margin: 0;
   min-width: 0;
   flex: 1;
+  min-height: 18px;
   font-weight: 700;
   overflow-wrap: anywhere;
+  border-bottom: 1px dotted #94a3b8;
 }
 
 .maintenance-boxes {
   margin-top: 12px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -11617,15 +11633,30 @@ body::after {
   break-inside: avoid;
 }
 
-.maintenance-signoff > div {
+.maintenance-sign-block {
   display: grid;
   justify-items: center;
   gap: 2px;
-  min-width: 200px;
-  padding-top: 6px;
-  border-top: 1px dashed #94a3b8;
+  width: 220px;
   text-align: center;
   font-size: 12px;
+}
+
+.maintenance-sign-art {
+  position: relative;
+  width: 220px;
+  height: 90px;
+  border-bottom: 1px dashed #94a3b8;
+}
+
+.maintenance-stamp {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 96px;
+  height: 96px;
+  transform: translateX(-50%);
+  mix-blend-mode: multiply;
 }
 
 .maintenance-items-wrap {
@@ -11732,7 +11763,22 @@ body::after {
     line-height: 1.5;
   }
 
-  .maintenance-print-root .delivery-brand img {
-    width: 150px;
+  .maintenance-print-root .maintenance-logo {
+    width: 170px;
   }
+}
+
+.maintenance-number-field {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px dashed var(--border, #cbd5e1);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.maintenance-number-field strong {
+  font-variant-numeric: tabular-nums;
 }

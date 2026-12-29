@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getQuoteWorkspace } from "@/lib/quotes/server";
+import { assertListedCustomer } from "@/lib/templates/customers-server";
 
 export type WarrantyDeviceInput = {
   name: string;
@@ -91,6 +92,8 @@ export async function saveWarrantyLetter(input: WarrantyLetterInput): Promise<Wa
 
   const validated = validateWarrantyInput(input);
   if (!validated.ok) return { error: validated.error };
+  const listError = await assertListedCustomer(context.supabase, context.organizationId, input.customerName);
+  if (listError) return { error: listError };
 
   const { data, error } = await context.supabase
     .from("warranty_letters")
@@ -121,6 +124,8 @@ export async function updateWarrantyLetter(
 
   const validated = validateWarrantyInput(input);
   if (!validated.ok) return { error: validated.error };
+  const listError = await assertListedCustomer(context.supabase, context.organizationId, input.customerName);
+  if (listError) return { error: listError };
 
   const { data, error } = await context.supabase
     .from("warranty_letters")

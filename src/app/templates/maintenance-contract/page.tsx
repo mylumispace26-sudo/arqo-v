@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { MaintenanceContractForm } from "@/components/maintenance-contract-form";
 import { QuoteWorkspace } from "@/components/quote-workspace";
 import { getQuoteWorkspace } from "@/lib/quotes/server";
+import { loadTemplateCustomers } from "@/lib/templates/customers-server";
 
 export const instant = false;
 
@@ -23,6 +24,8 @@ export default async function MaintenanceContractPage() {
     .select("name, tax_number, commercial_registration, contact_phone")
     .eq("id", context.organizationId)
     .maybeSingle();
+
+  const customers = canView ? await loadTemplateCustomers(context.supabase, context.organizationId) : [];
 
   const lh: Letterhead = (settings?.letterhead as Letterhead | null) ?? {};
   const company = {
@@ -62,7 +65,7 @@ export default async function MaintenanceContractPage() {
           </div>
         </section>
       ) : (
-        <MaintenanceContractForm canCreate={canCreate} company={company} organizationId={context.organizationId} />
+        <MaintenanceContractForm canCreate={canCreate} company={company} customers={customers} organizationId={context.organizationId} />
       )}
     </QuoteWorkspace>
   );

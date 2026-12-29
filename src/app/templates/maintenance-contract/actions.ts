@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getQuoteWorkspace } from "@/lib/quotes/server";
+import { assertListedCustomer } from "@/lib/templates/customers-server";
 
 export type MaintenanceItemInput = {
   code: string;
@@ -12,8 +13,8 @@ export type MaintenanceItemInput = {
 };
 
 // كل الحقول نصوص خام من النموذج؛ التحقق والتحويل يتمان هنا.
+// رقم العقد لا يُدخل يدويًا: تعطيه قاعدة البيانات تلقائيًا عند الحفظ حسب ترتيب الإصدار.
 export type MaintenanceContractInput = {
-  contractNumber: string;
   customerName: string;
   customerAddress: string;
   customerPhone: string;
@@ -26,13 +27,11 @@ export type MaintenanceContractInput = {
   contractValue: string;
   paymentMethod: string;
   items: MaintenanceItemInput[];
-  companyAddress: string;
-  companyEmail: string;
 };
 
 export type MaintenanceContractResult =
   | { error: string }
-  | { ok: true; id: string; organizationId: string };
+  | { ok: true; id: string; contractNumber: string; organizationId: string };
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const uuidPattern = /^[0-9a-f-]{36}$/i;
@@ -50,15 +49,12 @@ function validateMaintenanceInput(input: MaintenanceContractInput) {
   }
 
   const texts = {
-    contract_number: optionalText(input.contractNumber, 60),
     customer_address: optionalText(input.customerAddress, 300),
     customer_phone: optionalText(input.customerPhone, 40),
     customer_email: optionalText(input.customerEmail, 120),
     invoice_number: optionalText(input.invoiceNumber, 60),
     sales_representative: optionalText(input.salesRepresentative, 120),
     payment_method: optionalText(input.paymentMethod, 120),
-    company_address: optionalText(input.companyAddress, 300),
-    company_email: optionalText(input.companyEmail, 120),
   };
   for (const [field, value] of Object.entries(texts)) {
     if (value === null) return { ok: false as const, error: `طول الحقل "${field}" يتجاوز الحد المسموح.` };
@@ -108,7 +104,6 @@ function validateMaintenanceInput(input: MaintenanceContractInput) {
     ok: true as const,
     row: {
       customer_name: customerName,
-      contract_number: texts.contract_number ?? "",
       customer_address: texts.customer_address ?? "",
       customer_phone: texts.customer_phone ?? "",
       customer_email: texts.customer_email ?? "",
@@ -120,8 +115,6 @@ function validateMaintenanceInput(input: MaintenanceContractInput) {
       contract_value: contractValue,
       payment_method: texts.payment_method ?? "",
       items,
-      company_address: texts.company_address ?? "",
-      company_email: texts.company_email ?? "",
     },
   };
 }
@@ -134,17 +127,24 @@ export async function saveMaintenanceContract(input: MaintenanceContractInput): 
 
   const validated = validateMaintenanceInput(input);
   if (!validated.ok) return { error: validated.error };
+  const listError = await assertListedCustomer(context.supabase, context.organizationId, input.customerName);
+  if (listError) return { error: listError };
 
   const { data, error } = await context.supabase
     .from("maintenance_contracts")
-    .insert({ ...validated.row, organization_id: context.organizationId })
-    .select("id")
+    .insert({ ...validated.row, contract_number: "", organization_id: context.organizationId })
+    .select("id, contract_number")
     .single();
   if (error || !data) return { error: `تعذر حفظ العقد: ${error?.message ?? "خطأ غير معروف"}` };
 
   revalidatePath("/templates/maintenance-contract");
   revalidatePath("/templates");
-  return { ok: true as const, id: data.id, organizationId: context.organizationId };
+  return {
+    ok: true as const,
+    id: data.id,
+    contractNumber: data.contract_number,
+    organizationId: context.organizationId,
+  };
 }
 
 export async function updateMaintenanceContract(
@@ -159,6 +159,8 @@ export async function updateMaintenanceContract(
 
   const validated = validateMaintenanceInput(input);
   if (!validated.ok) return { error: validated.error };
+  const listError = await assertListedCustomer(context.supabase, context.organizationId, input.customerName);
+  if (listError) return { error: listError };
 
   const { data, error } = await context.supabase
     .from("maintenance_contracts")

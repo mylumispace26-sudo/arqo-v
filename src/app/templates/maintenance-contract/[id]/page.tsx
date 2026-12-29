@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { MaintenanceContractForm, type MaintenanceContractRecord } from "@/components/maintenance-contract-form";
 import { QuoteWorkspace } from "@/components/quote-workspace";
 import { getQuoteWorkspace } from "@/lib/quotes/server";
+import { loadTemplateCustomers } from "@/lib/templates/customers-server";
 
 export const instant = false;
 
@@ -21,7 +22,7 @@ export default async function EditMaintenanceContractPage({ params }: { params: 
     context.supabase
       .from("maintenance_contracts")
       .select(
-        "id, contract_number, customer_name, customer_address, customer_phone, customer_email, invoice_number, start_date, end_date, sales_representative, annual_visits, contract_value, payment_method, items, company_address, company_email",
+        "id, contract_number, customer_name, customer_address, customer_phone, customer_email, invoice_number, start_date, end_date, sales_representative, annual_visits, contract_value, payment_method, items",
       )
       .eq("id", id)
       .eq("organization_id", context.organizationId)
@@ -38,6 +39,7 @@ export default async function EditMaintenanceContractPage({ params }: { params: 
       .maybeSingle(),
   ]);
   if (!record) notFound();
+  const customers = await loadTemplateCustomers(context.supabase, context.organizationId);
 
   const lh: Letterhead = (settings?.letterhead as Letterhead | null) ?? {};
   const company = {
@@ -73,8 +75,6 @@ export default async function EditMaintenanceContractPage({ params }: { params: 
       unit: String(item.unit ?? ""),
       lot: String(item.lot ?? ""),
     })),
-    companyAddress: record.company_address ?? "",
-    companyEmail: record.company_email ?? "",
   };
 
   return (
@@ -96,7 +96,13 @@ export default async function EditMaintenanceContractPage({ params }: { params: 
         </div>
       </div>
 
-      <MaintenanceContractForm canCreate={canCreate} company={company} organizationId={context.organizationId} record={initial} />
+      <MaintenanceContractForm
+        canCreate={canCreate}
+        company={company}
+        customers={customers}
+        organizationId={context.organizationId}
+        record={initial}
+      />
     </QuoteWorkspace>
   );
 }

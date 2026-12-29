@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { ReceiptVoucherForm } from "@/components/receipt-voucher-form";
 import { QuoteWorkspace } from "@/components/quote-workspace";
 import { getQuoteWorkspace } from "@/lib/quotes/server";
+import { loadTemplateCustomers } from "@/lib/templates/customers-server";
 
 export const instant = false;
 
@@ -37,6 +38,7 @@ export default async function EditReceiptVoucherPage({ params }: { params: Promi
   ]);
   if (!voucher) notFound();
 
+  const customers = await loadTemplateCustomers(context.supabase, context.organizationId);
   const lh: Letterhead = (settings?.letterhead as Letterhead | null) ?? {};
   const address = [organization?.address, organization?.city].filter(Boolean).join("، ");
   const company = {
@@ -66,6 +68,7 @@ export default async function EditReceiptVoucherPage({ params }: { params: Promi
       </div>
 
       <ReceiptVoucherForm
+          customers={customers}
         canCreate={canCreate}
         company={company}
         initialDate={voucher.issue_date}

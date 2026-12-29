@@ -6,6 +6,8 @@ import { saveReceiptVoucher, updateReceiptVoucher } from "@/app/templates/receip
 import { amountInWords } from "@/lib/quotes/amount-words";
 import { archiveTemplatePdf } from "@/lib/templates/archive-files";
 import { A5_LANDSCAPE_TEMPLATE_PAGE, downloadTemplatePdf, printTemplateFrame } from "@/lib/templates/print-frame";
+import { findTemplateCustomer, type TemplateCustomer } from "@/lib/templates/customer-list";
+import { TemplateCustomerField } from "@/components/template-customer-field";
 
 type Company = {
   nameAr: string;
@@ -28,6 +30,7 @@ export type ReceiptVoucherRecord = {
 export function ReceiptVoucherForm({
   canCreate,
   company,
+  customers,
   initialDate,
   initialNumber,
   organizationId,
@@ -35,6 +38,7 @@ export function ReceiptVoucherForm({
 }: {
   canCreate: boolean;
   company: Company;
+  customers: TemplateCustomer[];
   initialDate: string;
   initialNumber: number;
   organizationId: string;
@@ -43,12 +47,17 @@ export function ReceiptVoucherForm({
   const [voucherNumber, setVoucherNumber] = useState(String(record?.voucherNumber ?? initialNumber));
   const [issueDate, setIssueDate] = useState(record?.issueDate ?? initialDate);
   const [customerName, setCustomerName] = useState(record?.customerName ?? "");
+  const customerListed = Boolean(findTemplateCustomer(customers, customerName));
   const [amount, setAmount] = useState(record?.amount ?? "");
   const [reason, setReason] = useState(record?.reason ?? "");
   const [pending, setPending] = useState(false);
+  const [archiving, setArchiving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [savedNumber, setSavedNumber] = useState<number | null>(null);
+  // بعد أول حفظ لسند جديد نتذكر رقمه، فيصير الحفظ التالي تعديلًا لا سندًا مكررًا
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const activeId = record?.id ?? savedId;
 
   const validAmount = amountPattern.test(amount.trim()) && Number(amount) > 0;
   const normalizedAmount = validAmount ? Number(amount).toFixed(2) : "";
@@ -62,14 +71,14 @@ export function ReceiptVoucherForm({
     setPending(true);
     const input = { voucherNumber, issueDate, customerName, amount, reason };
     let documentId: string;
-    if (record) {
-      const result = await updateReceiptVoucher(record.id, input);
+    if (activeId) {
+      const result = await updateReceiptVoucher(activeId, input);
       if ("error" in result) {
         setPending(false);
         setError(result.error);
         return;
       }
-      documentId = record.id;
+      documentId = activeId;
     } else {
       const result = await saveReceiptVoucher(input);
       if ("error" in result) {
@@ -78,9 +87,13 @@ export function ReceiptVoucherForm({
         return;
       }
       documentId = result.id;
+      setSavedId(result.id);
       setSavedNumber(result.number);
     }
-    // ينتظر تحديث المعاينة، ثم يحفظ نسخة PDF في الأرشيف ويفتح الطباعة
+    // المستند صار محفوظًا: نفتح الفورم فورًا، ونحفظ نسخة PDF في الأرشيف بالخلفية
+    setPending(false);
+    setArchiving(true);
+    setNotice("تم حفظ السند. جارٍ حفظ نسخة PDF في الأرشيف…");
     setTimeout(async () => {
       try {
         const archived = await archiveTemplatePdf({
@@ -92,13 +105,15 @@ export function ReceiptVoucherForm({
         });
         if (archived.error) {
           setError(archived.error);
+          setNotice("");
         } else {
-          setNotice(`تم حفظ نسخة PDF في أرشيف النماذج (نسخة ${archived.revision}).`);
+          setNotice(`تم حفظ السند ونسخة PDF في أرشيف النماذج (نسخة ${archived.revision}).`);
         }
       } catch (caught) {
         setError(`تعذر حفظ نسخة PDF في الأرشيف: ${caught instanceof Error ? caught.message : "خطأ غير معروف"}`);
+        setNotice("");
       } finally {
-        setPending(false);
+        setArchiving(false);
       }
     }, 120);
   }
@@ -141,16 +156,7 @@ export function ReceiptVoucherForm({
           التاريخ
           <input onChange={(event) => setIssueDate(event.target.value)} required type="date" value={issueDate} />
         </label>
-        <label>
-          اسم العميل
-          <input
-            maxLength={180}
-            onChange={(event) => setCustomerName(event.target.value)}
-            placeholder="اسم الشخص الذي استلمنا منه المبلغ"
-            required
-            value={customerName}
-          />
-        </label>
+        <TemplateCustomerField customers={customers} label="اسم العميل" onChange={(name) => setCustomerName(name)} value={customerName} />
         <label>
           المبلغ (بالريال السعودي)
           <input
@@ -179,11 +185,11 @@ export function ReceiptVoucherForm({
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button
             className="button button-primary"
-            disabled={!canCreate || pending || !validAmount || !customerName.trim() || !voucherNumber}
+            disabled={!canCreate || pending || archiving || !validAmount || !customerListed || !voucherNumber}
             onClick={handleSave}
             type="button"
           >
-            {pending ? "جارٍ الحفظ…" : record ? "حفظ التعديل" : "حفظ"}
+            {pending ? "جارٍ الحفظ…" : archiving ? "جارٍ حفظ PDF…" : activeId ? "حفظ التعديل" : "حفظ"}
           </button>
           <button className="button" disabled={pending || !validAmount} onClick={handlePrint} type="button">
             طباعة

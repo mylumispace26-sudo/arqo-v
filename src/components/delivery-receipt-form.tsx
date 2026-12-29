@@ -4,6 +4,8 @@ import { useState } from "react";
 import { OptionalImage } from "@/components/optional-image";
 import { saveDeliveryReceipt, updateDeliveryReceipt, type DeliveryItemInput } from "@/app/templates/delivery-receipt/actions";
 import { archiveTemplatePdf } from "@/lib/templates/archive-files";
+import { findTemplateCustomer, type TemplateCustomer } from "@/lib/templates/customer-list";
+import { TemplateCustomerField } from "@/components/template-customer-field";
 import { downloadTemplatePdf, printTemplateFrame } from "@/lib/templates/print-frame";
 
 type Company = {
@@ -34,12 +36,14 @@ export type DeliveryReceiptRecord = {
 export function DeliveryReceiptForm({
   canCreate,
   company,
+  customers,
   initialDate,
   organizationId,
   record,
 }: {
   canCreate: boolean;
   company: Company;
+  customers: TemplateCustomer[];
   initialDate: string;
   organizationId: string;
   record?: DeliveryReceiptRecord;
@@ -47,6 +51,7 @@ export function DeliveryReceiptForm({
   const [invoiceNumber, setInvoiceNumber] = useState(record?.invoiceNumber ?? "");
   const [issueDate, setIssueDate] = useState(record?.issueDate ?? initialDate);
   const [customerName, setCustomerName] = useState(record?.customerName ?? "");
+  const customerListed = Boolean(findTemplateCustomer(customers, customerName));
   const [receiverName, setReceiverName] = useState(record?.receiverName ?? "");
   const [receiverId, setReceiverId] = useState(record?.receiverId ?? "");
   const [deliveryPlace, setDeliveryPlace] = useState(record?.deliveryPlace ?? "");
@@ -57,12 +62,16 @@ export function DeliveryReceiptForm({
   const [items, setItems] = useState<Item[]>(initialItems);
   const [nextKey, setNextKey] = useState(initialItems.length + 1);
   const [pending, setPending] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  // بعد أول حفظ لمحضر جديد نتذكر رقمه، فيصير الحفظ التالي تعديلًا لا محضرًا مكررًا
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const activeId = record?.id ?? savedId;
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   const filledItems = items.filter((item) => item.description.trim());
   const itemsValid = filledItems.length > 0 && filledItems.every((item) => quantityPattern.test(item.quantity.trim()) && Number(item.quantity) > 0);
-  const canSubmit = canCreate && !pending && customerName.trim().length >= 2 && itemsValid;
+  const canSubmit = canCreate && !pending && customerListed && itemsValid;
   const logoSrc = company.logoUrl && /^https?:\/\//.test(company.logoUrl) ? company.logoUrl : "/templates/delivery-receipt/logo.png";
 
   function updateItem(key: number, patch: Partial<DeliveryItemInput>) {
@@ -92,14 +101,14 @@ export function DeliveryReceiptForm({
       items: filledItems.map(({ description, quantity, notes }) => ({ description, quantity, notes })),
     };
     let documentId: string;
-    if (record) {
-      const result = await updateDeliveryReceipt(record.id, input);
+    if (activeId) {
+      const result = await updateDeliveryReceipt(activeId, input);
       if ("error" in result) {
         setPending(false);
         setError(result.error);
         return;
       }
-      documentId = record.id;
+      documentId = activeId;
     } else {
       const result = await saveDeliveryReceipt(input);
       if ("error" in result) {
@@ -108,8 +117,12 @@ export function DeliveryReceiptForm({
         return;
       }
       documentId = result.id;
+      setSavedId(result.id);
     }
-    // ينتظر تحديث المعاينة، ثم يحفظ نسخة PDF في الأرشيف ويفتح الطباعة
+    // المستند صار محفوظًا: نفتح الفورم فورًا، ونحفظ نسخة PDF في الأرشيف بالخلفية
+    setPending(false);
+    setArchiving(true);
+    setNotice("تم حفظ المحضر. جارٍ حفظ نسخة PDF في الأرشيف…");
     setTimeout(async () => {
       try {
         const archived = await archiveTemplatePdf({
@@ -120,13 +133,15 @@ export function DeliveryReceiptForm({
         });
         if (archived.error) {
           setError(archived.error);
+          setNotice("");
         } else {
-          setNotice(`تم حفظ نسخة PDF في أرشيف النماذج (نسخة ${archived.revision}).`);
+          setNotice(`تم حفظ المحضر ونسخة PDF في أرشيف النماذج (نسخة ${archived.revision}).`);
         }
       } catch (caught) {
         setError(`تعذر حفظ نسخة PDF في الأرشيف: ${caught instanceof Error ? caught.message : "خطأ غير معروف"}`);
+        setNotice("");
       } finally {
-        setPending(false);
+        setArchiving(false);
       }
     }, 120);
   }
@@ -155,8 +170,7 @@ export function DeliveryReceiptForm({
           <input onChange={(event) => setIssueDate(event.target.value)} required type="date" value={issueDate} />
         </label>
         <label>
-          اسم العميل
-          <input maxLength={180} onChange={(event) => setCustomerName(event.target.value)} required value={customerName} />
+          <TemplateCustomerField customers={customers} label="اسم العميل" onChange={(name) => setCustomerName(name)} value={customerName} />
         </label>
         <label>
           اسم المستلم
@@ -178,8 +192,8 @@ export function DeliveryReceiptForm({
         {error && <p className="assistant-error" role="alert">{error}</p>}
         {notice && <p className="muted" role="status">{notice}</p>}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button className="button button-primary" disabled={!canSubmit} onClick={handleSave} type="button">
-            {pending ? "جارٍ الحفظ…" : record ? "حفظ التعديل" : "حفظ"}
+          <button className="button button-primary" disabled={!canSubmit || archiving} onClick={handleSave} type="button">
+            {pending ? "جارٍ الحفظ…" : archiving ? "جارٍ حفظ PDF…" : activeId ? "حفظ التعديل" : "حفظ"}
           </button>
           <button className="button" disabled={pending || !itemsValid} onClick={handlePrint} type="button">
             طباعة

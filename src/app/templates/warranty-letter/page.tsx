@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { WarrantyLetterForm } from "@/components/warranty-letter-form";
 import { QuoteWorkspace } from "@/components/quote-workspace";
 import { getQuoteWorkspace } from "@/lib/quotes/server";
+import { loadTemplateCustomers } from "@/lib/templates/customers-server";
 
 export const instant = false;
 
@@ -24,6 +25,7 @@ export default async function WarrantyLetterPage() {
     .eq("id", context.organizationId)
     .maybeSingle();
 
+  const customers = await loadTemplateCustomers(context.supabase, context.organizationId);
   const lh: Letterhead = (settings?.letterhead as Letterhead | null) ?? {};
   const company = {
     nameAr: lh.name_ar || organization?.name || context.organizationName,
@@ -64,6 +66,7 @@ export default async function WarrantyLetterPage() {
         </section>
       ) : (
         <WarrantyLetterForm
+          customers={customers}
           canCreate={canCreate}
           company={company}
           initialDate={today}

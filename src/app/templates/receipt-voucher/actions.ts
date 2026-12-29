@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { amountInWords } from "@/lib/quotes/amount-words";
 import { getQuoteWorkspace } from "@/lib/quotes/server";
+import { assertListedCustomer } from "@/lib/templates/customers-server";
 
 export type ReceiptVoucherInput = {
   voucherNumber: string;
@@ -68,6 +69,8 @@ export async function saveReceiptVoucher(input: ReceiptVoucherInput): Promise<Re
 
   const validated = validateReceiptInput(input);
   if (!validated.ok) return { error: validated.error };
+  const listError = await assertListedCustomer(context.supabase, context.organizationId, input.customerName);
+  if (listError) return { error: listError };
 
   const { data, error } = await context.supabase
     .from("receipt_vouchers")
@@ -105,6 +108,8 @@ export async function updateReceiptVoucher(
 
   const validated = validateReceiptInput(input);
   if (!validated.ok) return { error: validated.error };
+  const listError = await assertListedCustomer(context.supabase, context.organizationId, input.customerName);
+  if (listError) return { error: listError };
 
   const { data, error } = await context.supabase
     .from("receipt_vouchers")

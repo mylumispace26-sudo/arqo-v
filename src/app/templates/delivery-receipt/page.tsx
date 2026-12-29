@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { DeliveryReceiptForm } from "@/components/delivery-receipt-form";
 import { QuoteWorkspace } from "@/components/quote-workspace";
 import { getQuoteWorkspace } from "@/lib/quotes/server";
+import { loadTemplateCustomers } from "@/lib/templates/customers-server";
 
 export const instant = false;
 
@@ -24,6 +25,7 @@ export default async function DeliveryReceiptPage() {
     .eq("id", context.organizationId)
     .maybeSingle();
 
+  const customers = await loadTemplateCustomers(context.supabase, context.organizationId);
   const lh: Letterhead = (settings?.letterhead as Letterhead | null) ?? {};
   const company = {
     nameAr: lh.name_ar || organization?.name || context.organizationName,
@@ -63,6 +65,7 @@ export default async function DeliveryReceiptPage() {
         </section>
       ) : (
         <DeliveryReceiptForm
+          customers={customers}
           canCreate={canCreate}
           company={company}
           initialDate={today}
