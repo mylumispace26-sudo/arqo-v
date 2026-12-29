@@ -284,9 +284,11 @@ export function DeliveryReceiptForm({
 
         <footer className="delivery-signoff">
           <div className="delivery-signoff-block">
+            <div className="delivery-signoff-art delivery-customer-stamp">ختم المستلم</div>
+          </div>
+          <div className="delivery-signoff-block">
             <strong>{MADMAK_IDENTITY.nameAr}</strong>
             <span>{signatory}</span>
-            <div className="delivery-signoff-art delivery-customer-stamp">ختم المستلم</div>
           </div>
         </footer>
       </article>
