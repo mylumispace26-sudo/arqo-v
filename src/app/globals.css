@@ -11666,7 +11666,7 @@ body::after {
 .maintenance-item-labels,
 .maintenance-item-card {
   display: grid;
-  grid-template-columns: 28px minmax(90px, 1fr) minmax(140px, 2fr) minmax(110px, 1.2fr) minmax(70px, 0.7fr) minmax(70px, 0.7fr) auto;
+  grid-template-columns: 28px minmax(140px, 2fr) minmax(110px, 1.2fr) minmax(70px, 0.7fr) minmax(70px, 0.7fr) auto;
   gap: 8px;
   align-items: center;
 }

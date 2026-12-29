@@ -338,7 +338,6 @@ export function MaintenanceContractForm({
             <thead>
               <tr>
                 <th className="col-no">#</th>
-                <th className="col-code">رمز المادة</th>
                 <th className="col-name">اسم المنتج / الخدمة</th>
                 <th className="col-lot">الرقم التشغيلي Lot/SN</th>
                 <th className="col-qty">الكمية</th>
@@ -351,7 +350,6 @@ export function MaintenanceContractForm({
                 return (
                   <tr key={index}>
                     <td className="col-no">{index + 1}</td>
-                    <td className="col-code">{item?.code || "\u00a0"}</td>
                     <td className="col-name">{item?.name || "\u00a0"}</td>
                     <td className="col-lot">{item?.lot || "\u00a0"}</td>
                     <td className="col-qty">{item?.quantity || "\u00a0"}</td>
@@ -394,7 +392,6 @@ export function MaintenanceContractForm({
 
         <div className="maintenance-item-labels" aria-hidden="true">
           <span />
-          <span>رمز المادة</span>
           <span>اسم المنتج / الخدمة</span>
           <span>الرقم التشغيلي Lot/SN</span>
           <span>الكمية</span>
@@ -405,7 +402,6 @@ export function MaintenanceContractForm({
         {items.map((item, index) => (
           <div className="maintenance-item-card" key={item.key}>
             <span className="delivery-item-index">{index + 1}</span>
-            <input aria-label={`رمز المادة ${index + 1}`} maxLength={200} onChange={(event) => updateItem(item.key, { code: event.target.value })} value={item.code} />
             <input aria-label={`اسم المنتج ${index + 1}`} maxLength={200} onChange={(event) => updateItem(item.key, { name: event.target.value })} value={item.name} />
             <input aria-label={`الرقم التشغيلي ${index + 1}`} maxLength={200} onChange={(event) => updateItem(item.key, { lot: event.target.value })} value={item.lot} />
             <input aria-label={`الكمية ${index + 1}`} maxLength={200} onChange={(event) => updateItem(item.key, { quantity: event.target.value })} value={item.quantity} />
