@@ -10072,6 +10072,17 @@ body:has(.app-shell) > .theme-toggle {
   mix-blend-mode: multiply;
 }
 
+/* خانة ختم العميل في محضر الاستلام (تحل محل ختم الشركة والتوقيع) */
+.delivery-customer-stamp {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed #94a3b8;
+  border-radius: 8px;
+  color: #64748b;
+  font-size: 12px;
+}
+
 @media (max-width: 900px) {
   .delivery-layout {
     grid-template-columns: 1fr;

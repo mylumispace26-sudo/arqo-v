@@ -285,10 +285,7 @@ export function DeliveryReceiptForm({
           <div className="delivery-signoff-block">
             <strong>{company.nameAr}</strong>
             <span>{signatory}</span>
-            <div className="delivery-signoff-art">
-              <OptionalImage alt="توقيع" className="delivery-signature" src="/templates/delivery-receipt/signature.png" />
-              <OptionalImage alt="" className="delivery-stamp" src="/templates/delivery-receipt/stamp.png" />
-            </div>
+            <div className="delivery-signoff-art delivery-customer-stamp">ختم العميل</div>
           </div>
         </footer>
       </article>
