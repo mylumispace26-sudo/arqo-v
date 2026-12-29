@@ -10033,6 +10033,7 @@ body:has(.app-shell) > .theme-toggle {
 
 .delivery-signoff {
   display: flex;
+  justify-content: flex-end;
   margin-top: 26px;
   break-inside: avoid;
 }

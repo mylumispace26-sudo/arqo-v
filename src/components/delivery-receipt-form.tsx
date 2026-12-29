@@ -7,6 +7,7 @@ import { archiveTemplatePdf } from "@/lib/templates/archive-files";
 import type { TemplateCustomer } from "@/lib/templates/customer-list";
 import { TemplateCustomerField } from "@/components/template-customer-field";
 import { downloadTemplatePdf, printTemplateFrame } from "@/lib/templates/print-frame";
+import { MADMAK_IDENTITY } from "@/lib/templates/company-identity";
 
 type Company = {
   nameAr: string;
@@ -283,9 +284,9 @@ export function DeliveryReceiptForm({
 
         <footer className="delivery-signoff">
           <div className="delivery-signoff-block">
-            <strong>{company.nameAr}</strong>
+            <strong>{MADMAK_IDENTITY.nameAr}</strong>
             <span>{signatory}</span>
-            <div className="delivery-signoff-art delivery-customer-stamp">ختم العميل</div>
+            <div className="delivery-signoff-art delivery-customer-stamp">ختم المستلم</div>
           </div>
         </footer>
       </article>
